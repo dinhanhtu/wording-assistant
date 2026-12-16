@@ -1,6 +1,6 @@
 {
   "name": "wording-assistant",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Inline wording checker and tips for Zen/Firefox, Chromium/Min, and Android WebView",
   "scripts": {

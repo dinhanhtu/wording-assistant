@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wording Assistant
 // @namespace    https://local/wording
-// @version      0.1.0
+// @version      0.1.1
 // @description  Inline wording suggestions with any OpenAI-compatible model
 // @match        *://*/*
 // @grant        none

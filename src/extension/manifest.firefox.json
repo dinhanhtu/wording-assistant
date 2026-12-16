@@ -1,16 +1,25 @@
 {
   "manifest_version": 2,
   "name": "Wording Assistant",
-  "version": "0.1.0",
-  "description": "Inline wording suggestions with any OpenAI-compatible model.",
-  "permissions": ["storage", "<all_urls>"],
+  "version": "0.1.1",
+  "description": "Inline wording checks, selection rewording and tone changes with any OpenAI-compatible or OAuth-backed model.",
+  "permissions": [
+    "storage",
+    "<all_urls>"
+  ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": [
+      "background.js"
+    ]
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle",
       "all_frames": true
     }
@@ -38,7 +47,13 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "wording-assistant@local",
-      "strict_min_version": "115.0"
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": [
+          "websiteContent",
+          "authenticationInfo"
+        ]
+      }
     }
   }
 }

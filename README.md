@@ -130,3 +130,47 @@ Playwright install under `~/.npm-packages/lib/node_modules/playwright`.
 - Selection rewording (`selectionAction`, default true) shows a floating **Wording** button after
   selecting text in editable fields; the rewrite card can Replace in place or Copy. Page-level
   selections outside inputs are supported with Copy.
+
+
+## Publishing to addons.mozilla.org (AMO) / signing for Zen
+
+The Zen warning **"could not be verified for use in Twilight. Proceed with caution."**
+appears for unsigned sideloaded extensions (installed with `xpinstall.signatures.required=false`).
+Installing an AMO-signed XPI removes it.
+
+AMO requirements handled in the build:
+- MV3 Firefox manifest: `dist/firefox-amo/manifest.json` and upload archive
+  `dist/wording-assistant-amo.zip` (contents at zip root).
+- `browser_specific_settings.gecko.id` = `wording-assistant@local` (matches the existing
+  sideloaded install so storage/config carries over).
+- `browser_specific_settings.gecko.data_collection_permissions.required` =
+  `["websiteContent", "authenticationInfo"]` (required for new AMO submissions since Nov 2025;
+  user text and configured API credentials are transmitted to the user-chosen model endpoint).
+- `strict_min_version` = `142.0`; `web-ext lint` reports 0 errors / 0 warnings / 0 notices.
+- `PRIVACY.md` and MIT `LICENSE` are in the repo for the AMO listing form.
+
+QA before upload:
+
+```
+npm run build
+npx web-ext lint --source-dir dist/firefox-amo
+```
+
+Signing/submitting requires AMO API credentials (JWT issuer + secret from
+https://addons.mozilla.org/developers/addon/api/key/):
+
+```
+# Self-distributed (unlisted) signed XPI — fastest, removes Zen warning, not public
+npx web-ext sign --source-dir dist/firefox-amo --channel unlisted \
+  --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+
+# Public AMO listing (reviewed; add --amo-metadata for listing details)
+npx web-ext sign --source-dir dist/firefox-amo --channel listed \
+  --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+```
+
+With credentials in `~/.config/em/secrets.env` as `AMO_JWT_ISSUER` / `AMO_JWT_SECRET`, the
+unlisted path produces a signed `wording-assistant@local` XPI in `web-ext-artifacts/`; copy that
+XPI to `<zen-profile>/extensions/wording-assistant@local.xpi` and restart Zen. Listed publishing
+is done from https://addons.mozilla.org/developers/ (or the same `--channel listed` command) and
+needs listing copy, screenshots and review.

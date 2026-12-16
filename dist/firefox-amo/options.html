@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wording Assistant settings</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { max-width: 560px; margin: 32px auto; padding: 0 16px; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    h1 { font-size: 18px; margin-bottom: 16px; }
+    h2 { font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .04em; opacity: .65; }
+    label { display: block; margin: 12px 0 4px; font-size: 12px; opacity: .85; }
+    input[type=text], input[type=url], input[type=password], input[type=number], select {
+      width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid #888; border-radius: 6px;
+      font: inherit; background: transparent; color: inherit;
+    }
+    .row { display: flex; gap: 12px; }
+    .row > div { flex: 1; }
+    .check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+    .check input { width: auto; }
+    .hint { font-size: 11px; opacity: .65; margin-top: 3px; }
+    .actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+    button { padding: 7px 16px; border-radius: 6px; border: 1px solid #888; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+    button.primary { background: #1f883d; border-color: #1f883d; color: #fff; }
+    #status, #oauthStatus, #modelStatus, #loginProgress { font-size: 12px; opacity: .85; }
+    .provider-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+    .provider-row button { padding: 4px 10px; font-size: 12px; }
+    .provider-status { font-size: 11px; opacity: .75; }
+    .login-box { border: 1px solid rgba(128,128,128,.35); border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+    a { color: #2f6fed; word-break: break-all; }
+    #modelPicker select { height: auto; min-height: 110px; }
+  </style>
+</head>
+<body>
+  <h1>Wording Assistant</h1>
+  <label class="check"><input type="checkbox" id="enabled"> Enable inline wording checks</label>
+  <label class="check"><input type="checkbox" id="selectionAction"> Enable selection rewording (select text, click Wording)</label>
+
+  <h2>Model access</h2>
+  <label for="authMode">Authentication / provider</label>
+  <select id="authMode">
+    <option value="apiKey">API key / OpenAI-compatible endpoint</option>
+    <option value="ompGateway">OAuth gateway (Alibaba, Claude, Gemini via omp)</option>
+  </select>
+
+  <div id="oauthBox" style="display:none">
+    <div class="login-box">
+      <label for="helperUrl">Local auth helper URL</label>
+      <input type="url" id="helperUrl" value="http://127.0.0.1:9321" autocomplete="off">
+      <div class="hint">Runs the local omp gateway (OAuth/token credentials) and login helper on this machine.</div>
+      <div class="actions">
+        <button id="connectOauth" type="button">Connect OAuth gateway</button>
+        <span id="oauthStatus"></span>
+      </div>
+      <div id="loginBox" style="display:none">
+        <label>Login providers</label>
+        <div id="providerRows"></div>
+        <div id="loginProgress"></div>
+        <div id="promptBox" style="display:none">
+          <label id="promptLabel"></label>
+          <div class="actions">
+            <input type="text" id="promptInput" autocomplete="off" style="flex:1">
+            <button id="promptSend" type="button">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <label for="model">Model</label>
+  <input type="text" id="model" list="model-presets" autocomplete="off">
+  <datalist id="model-presets"></datalist>
+  <div class="hint">Any model id served by your endpoint, e.g. qwen3.6-flash or alibaba-token-plan/qwen3.6-flash</div>
+
+  <div id="modelPicker" style="display:none">
+    <label for="modelFilter">Pick a model from gateway</label>
+    <input type="text" id="modelFilter" placeholder="Filter models (e.g. qwen, claude, gemini)..." autocomplete="off">
+    <select id="modelSelect" size="7"></select>
+    <div class="actions">
+      <button id="loadModels" type="button">Load models</button>
+      <span id="modelStatus"></span>
+    </div>
+  </div>
+
+  <label for="baseUrl">API base URL / gateway URL</label>
+  <input type="url" id="baseUrl" autocomplete="off">
+  <div class="hint">e.g. http://localhost:4000/v1 or the gateway URL filled by Connect OAuth gateway</div>
+
+  <label for="apiKey">API key / gateway token</label>
+  <input type="password" id="apiKey" autocomplete="off">
+  <div class="hint">Sent to the background worker as Authorization: Bearer &lt;key&gt;. Leave empty if unneeded.</div>
+
+  <div class="row">
+    <div>
+      <label for="language">Language</label>
+      <input type="text" id="language" autocomplete="off">
+    </div>
+    <div>
+      <label for="tone">Tone</label>
+      <select id="tone"></select>
+    </div>
+  </div>
+
+  <label for="debounceMs">Debounce (ms)</label>
+  <input type="number" id="debounceMs" min="50" step="50">
+
+  <div class="actions">
+    <button id="save" class="primary" type="button">Save</button>
+    <button id="test" type="button">Test model</button>
+    <span id="status"></span>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

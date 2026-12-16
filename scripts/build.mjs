@@ -11,7 +11,7 @@ const out = (p, content) => {
   fs.writeFileSync(f, content);
 };
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const coreFiles = ['config.js', 'prompt.js', 'model.js', 'fields.js', 'overlay.js', 'selection.js', 'assistant.js', 'settings.js'];
 const coreBundle = coreFiles.map((f) => src(`core/${f}`)).join('\n');
 const bootstrap = src('standalone/bootstrap.js');
@@ -185,7 +185,9 @@ function writeZip(outFile, dir) {
 
 buildExtension('chromium', 'manifest.chromium.json');
 buildExtension('firefox', 'manifest.firefox.json');
+buildExtension('firefox-amo', 'manifest.firefox-amo.json');
 writeZip('dist/wording-firefox.xpi', path.join(root, 'dist/firefox'));
+writeZip('dist/wording-assistant-amo.zip', path.join(root, 'dist/firefox-amo'));
 
 out('wording.core.js', coreBundle);
 out('wording.js', coreBundle + '\n' + bootstrap);
@@ -205,4 +207,4 @@ out('wording.user.js', [
   bootstrap
 ].join('\n'));
 
-console.log('Built dist/chromium, dist/firefox, dist/wording-firefox.xpi, dist/wording.user.js, dist/wording.js, dist/wording.core.js');
+console.log('Built dist/chromium, dist/firefox, dist/firefox-amo, XPIs, dist/wording.user.js, dist/wording.js, dist/wording.core.js');
