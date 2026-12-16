@@ -3,7 +3,8 @@
 Inline wording checker for any editable text on a page. While you type it marks issues with a
 wavy underline, shows a small tip with the suggested replacement and reason, and lets you apply or
 dismiss the fix. Select a sentence or paragraph and click **Wording** to rewrite it with the model
-(Replace / Copy / Dismiss). Model, endpoint, API key, language and tone are configurable; the
+(Replace / Copy / Dismiss). The rewrite card has one-click tone chips — **Professional**,
+**Simple**, **Casual**, **Formal**, **Meeting** — that re-request the rewrite in that tone. Model, endpoint, API key, language and tone are configurable; the
 default model preset is `qwen3.6-flash` but any OpenAI-compatible chat model works.
 
 Two model access modes are supported in the extension settings:
@@ -80,7 +81,14 @@ debounceMs: 700
 ```
 
 Model presets: `qwen3.6-flash`, `qwen-gw-32b`, `qwen-gw-next-80b`, `qwen-gw-235b`,
-`qwen-gw-coder-next`, `gemini-gw-2-5-flash`, `gpt-4o-mini` (any model id can be typed).
+`qwen-gw-coder-next`, `gemini-gw-2-5-flash`, `gpt-4o-mini`, plus OAuth gateway picks such as
+`alibaba-token-plan/qwen3.6-flash`, `alibaba-token-plan/qwen3.8-flash`,
+`anthropic/claude-sonnet-5-5`, `anthropic/claude-haiku-5-5`, `google/gemini-3.7-flash`
+(any model id can be typed).
+
+Tone values (`tone`): `neutral`, `professional`, `simple`, `casual`, `formal`, `meeting`,
+`concise`, `friendly`, `academic`. The selection rewrite card also exposes the five quick
+chips (professional, simple, casual, formal, meeting).
 
 The model must return JSON `{"issues":[{"start","end","original","suggestion","reason","severity"}]}`.
 `src/core/prompt.js` instructs the model, validates offsets, relocates mismatched offsets by

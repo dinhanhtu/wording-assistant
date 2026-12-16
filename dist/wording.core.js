@@ -36,7 +36,8 @@
     'google/gemini-3.7-flash'
   ];
 
-  var TONES = ['neutral', 'concise', 'professional', 'friendly', 'academic'];
+  var TONES = ['neutral', 'professional', 'simple', 'casual', 'formal', 'meeting', 'concise', 'friendly', 'academic'];
+  var REWRITE_TONES = ['professional', 'simple', 'casual', 'formal', 'meeting'];
 
   function normalizeConfig(input) {
     var cfg = Object.assign({}, DEFAULTS);
@@ -76,6 +77,7 @@
     DEFAULTS: DEFAULTS,
     PRESETS: PRESETS,
     TONES: TONES,
+    REWRITE_TONES: REWRITE_TONES,
     normalizeConfig: normalizeConfig,
     chatUrl: chatUrl
   };
@@ -91,10 +93,20 @@
       : 'Detect and preserve the language of the text.';
   }
 
+  var TONE_INSTRUCTIONS = {
+    professional: 'Use a polished, professional tone.',
+    simple: 'Use simple, plain wording that is easy to understand.',
+    casual: 'Use a casual, conversational tone.',
+    formal: 'Use a formal, business-appropriate tone.',
+    meeting: 'Use a clear, concise tone suitable for a meeting update or meeting notes.',
+    concise: 'Keep the wording concise and direct.',
+    friendly: 'Use a warm, friendly tone.',
+    academic: 'Use a formal, academic tone.'
+  };
+
   function toneLine(cfg) {
-    return cfg.tone && cfg.tone !== 'neutral'
-      ? ' Prefer a ' + cfg.tone + ' tone.'
-      : '';
+    if (!cfg.tone || cfg.tone === 'neutral') return '';
+    return ' ' + (TONE_INSTRUCTIONS[cfg.tone] || ('Prefer a ' + cfg.tone + ' tone.'));
   }
 
   function buildMessages(text, cfg) {
@@ -769,7 +781,12 @@
       '.orig-snip{font-size:12px;opacity:.65;white-space:pre-wrap;word-break:break-word;margin:4px 0 6px;' +
         'padding-bottom:6px;border-bottom:1px solid rgba(128,128,128,.25)}',
       '.result{white-space:pre-wrap;word-break:break-word;font-weight:500}',
-      '.err{color:#d00}'
+      '.err{color:#d00}',
+      '.tones{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}',
+      '.tones button{font:inherit;font-size:11px;padding:2px 8px;border-radius:999px;' +
+        'border:1px solid #d0d7de;background:#f6f8fa;color:inherit;cursor:pointer}',
+      '@media (prefers-color-scheme: dark){.tones button{background:#2d333b;border-color:#444c56}}',
+      '.tones button.active{background:#2f6fed;border-color:#2f6fed;color:#fff}' 
     ].join('\n');
   }
 
@@ -821,8 +838,14 @@
       rwCard.className = 'rw';
       rwCard.addEventListener('mousedown', function (e) { e.preventDefault(); });
       rwCard.addEventListener('click', function (e) {
+        if (!rwState) return;
+        var toneBtn = e.target && e.target.closest ? e.target.closest('button[data-tone]') : null;
+        if (toneBtn && rwState.onTone) {
+          rwState.onTone(toneBtn.getAttribute('data-tone'));
+          return;
+        }
         var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
-        if (!btn || !rwState) return;
+        if (!btn) return;
         var act = btn.getAttribute('data-act');
         var st = rwState;
         if (act === 'dismiss') {
@@ -1019,6 +1042,19 @@
       res.textContent = state.result;
       rwCard.appendChild(res);
     }
+    if (state.tones && state.tones.length) {
+      var tonesRow = document.createElement('div');
+      tonesRow.className = 'tones';
+      state.tones.forEach(function (t) {
+        var tb = document.createElement('button');
+        tb.type = 'button';
+        tb.setAttribute('data-tone', t);
+        tb.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+        if (state.activeTone === t) tb.className = 'active';
+        tonesRow.appendChild(tb);
+      });
+      rwCard.appendChild(tonesRow);
+    }
     var acts = document.createElement('div');
     acts.className = 'acts';
     if (state.status === 'ready') {
@@ -1179,6 +1215,8 @@
       original: ctx.text,
       error: message,
       shadowMode: c.shadowMode,
+      tones: (W.config.REWRITE_TONES || []).slice(),
+      onTone: function (nextTone) { openRewrite(ctx, nextTone); },
       onDismiss: function () {
         current = null;
         W.overlay.clearSelection();
@@ -1186,16 +1224,24 @@
     });
   }
 
-  async function openRewrite(ctx) {
+  async function openRewrite(ctx, toneOverride) {
     var c = cfg();
     if (!c.enabled) return;
     cancelRequest();
     var mySeq = ++seq;
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     controller = ctrl;
-    W.overlay.showRewrite(ctx.field || null, ctx.rect, {
-      status: 'loading',
+    var tones = (W.config.REWRITE_TONES || ['professional', 'simple', 'casual', 'formal', 'meeting']).slice();
+    var tone = toneOverride || c.tone;
+    var activeTone = tones.indexOf(tone) !== -1 ? tone : '';
+    var common = {
       original: ctx.text,
+      tones: tones,
+      activeTone: activeTone,
+      onTone: function (nextTone) { openRewrite(ctx, nextTone); }
+    };
+    W.overlay.showRewrite(ctx.field || null, ctx.rect, Object.assign({}, common, {
+      status: 'loading',
       shadowMode: c.shadowMode,
       onDismiss: function () {
         if (ctrl) {
@@ -1205,14 +1251,13 @@
         current = null;
         W.overlay.clearSelection();
       }
-    });
+    }));
     try {
-      var result = await api.rewrite(ctx.text, ctrl ? ctrl.signal : undefined);
+      var result = await api.rewrite(ctx.text, ctrl ? ctrl.signal : undefined, toneOverride);
       if (mySeq !== seq) return;
       var canApply = ctx.kind === 'field';
-      W.overlay.showRewrite(ctx.field || null, ctx.rect, {
+      W.overlay.showRewrite(ctx.field || null, ctx.rect, Object.assign({}, common, {
         status: 'ready',
-        original: ctx.text,
         result: result,
         canApply: canApply,
         shadowMode: c.shadowMode,
@@ -1247,7 +1292,7 @@
           current = null;
           W.overlay.clearSelection();
         }
-      });
+      }));
     } catch (err) {
       if (mySeq !== seq) return;
       if (err && err.name === 'AbortError') return;
@@ -1553,8 +1598,12 @@
       st.lastText = null;
       runCheck(f);
     },
-    rewrite: function (text, signal) {
-      return W.model.rewriteText(String(text || '').slice(0, cfg.maxTextChars), cfg, transport, signal);
+    rewrite: function (text, signal, tone) {
+      var c = cfg;
+      if (tone && tone !== cfg.tone) {
+        c = W.config.normalizeConfig(Object.assign({}, cfg, { tone: tone }));
+      }
+      return W.model.rewriteText(String(text || '').slice(0, c.maxTextChars), c, transport, signal);
     },
     openSettings: function (onSave) {
       if (W.settings && W.settings.open) {

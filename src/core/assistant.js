@@ -268,8 +268,12 @@
       st.lastText = null;
       runCheck(f);
     },
-    rewrite: function (text, signal) {
-      return W.model.rewriteText(String(text || '').slice(0, cfg.maxTextChars), cfg, transport, signal);
+    rewrite: function (text, signal, tone) {
+      var c = cfg;
+      if (tone && tone !== cfg.tone) {
+        c = W.config.normalizeConfig(Object.assign({}, cfg, { tone: tone }));
+      }
+      return W.model.rewriteText(String(text || '').slice(0, c.maxTextChars), c, transport, signal);
     },
     openSettings: function (onSave) {
       if (W.settings && W.settings.open) {

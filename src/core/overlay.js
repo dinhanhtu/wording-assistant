@@ -62,7 +62,12 @@
       '.orig-snip{font-size:12px;opacity:.65;white-space:pre-wrap;word-break:break-word;margin:4px 0 6px;' +
         'padding-bottom:6px;border-bottom:1px solid rgba(128,128,128,.25)}',
       '.result{white-space:pre-wrap;word-break:break-word;font-weight:500}',
-      '.err{color:#d00}'
+      '.err{color:#d00}',
+      '.tones{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}',
+      '.tones button{font:inherit;font-size:11px;padding:2px 8px;border-radius:999px;' +
+        'border:1px solid #d0d7de;background:#f6f8fa;color:inherit;cursor:pointer}',
+      '@media (prefers-color-scheme: dark){.tones button{background:#2d333b;border-color:#444c56}}',
+      '.tones button.active{background:#2f6fed;border-color:#2f6fed;color:#fff}' 
     ].join('\n');
   }
 
@@ -114,8 +119,14 @@
       rwCard.className = 'rw';
       rwCard.addEventListener('mousedown', function (e) { e.preventDefault(); });
       rwCard.addEventListener('click', function (e) {
+        if (!rwState) return;
+        var toneBtn = e.target && e.target.closest ? e.target.closest('button[data-tone]') : null;
+        if (toneBtn && rwState.onTone) {
+          rwState.onTone(toneBtn.getAttribute('data-tone'));
+          return;
+        }
         var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
-        if (!btn || !rwState) return;
+        if (!btn) return;
         var act = btn.getAttribute('data-act');
         var st = rwState;
         if (act === 'dismiss') {
@@ -311,6 +322,19 @@
       res.className = 'result';
       res.textContent = state.result;
       rwCard.appendChild(res);
+    }
+    if (state.tones && state.tones.length) {
+      var tonesRow = document.createElement('div');
+      tonesRow.className = 'tones';
+      state.tones.forEach(function (t) {
+        var tb = document.createElement('button');
+        tb.type = 'button';
+        tb.setAttribute('data-tone', t);
+        tb.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+        if (state.activeTone === t) tb.className = 'active';
+        tonesRow.appendChild(tb);
+      });
+      rwCard.appendChild(tonesRow);
     }
     var acts = document.createElement('div');
     acts.className = 'acts';

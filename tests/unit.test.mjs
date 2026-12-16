@@ -133,3 +133,17 @@ test('buildRewriteMessages and parseRewrite handle JSON, fenced JSON and plain t
   assert.throws(() => W.prompt.parseRewrite(''), /empty rewrite/);
   assert.throws(() => W.prompt.parseRewrite('{}'), /empty rewrite/);
 });
+
+
+test('tone instructions cover new rewrite tones', () => {
+  for (const tone of ['professional', 'simple', 'casual', 'formal', 'meeting']) {
+    assert.ok(W.config.TONES.includes(tone), tone + ' in TONES');
+    assert.ok(W.config.REWRITE_TONES.includes(tone), tone + ' in REWRITE_TONES');
+    const msgs = W.prompt.buildRewriteMessages('some text', { tone: tone, language: 'auto' });
+    assert.match(msgs[0].content, /professional|simple|casual|formal|meeting/i);
+  }
+  assert.match(W.prompt.buildRewriteMessages('x', { tone: 'meeting' })[0].content, /meeting/);
+  assert.match(W.prompt.buildRewriteMessages('x', { tone: 'simple' })[0].content, /simple/i);
+  assert.match(W.prompt.buildRewriteMessages('x', { tone: 'casual' })[0].content, /casual/i);
+  assert.match(W.prompt.buildRewriteMessages('x', { tone: 'formal' })[0].content, /formal/i);
+});

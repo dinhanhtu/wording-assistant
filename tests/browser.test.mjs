@@ -76,7 +76,7 @@ function startServers() {
         const user = msgs.length ? String(msgs[msgs.length - 1].content || '') : '';
         const system = msgs.length ? String(msgs[0].content || '') : '';
         const content = system.includes('rewrites the selected sentence')
-          ? JSON.stringify({ rewrite: 'Reworded: ' + user })
+          ? JSON.stringify({ rewrite: (system.includes('polished, professional tone') ? 'Professional: ' : 'Reworded: ') + user })
           : JSON.stringify({ issues: issuesFor(user) });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
@@ -366,8 +366,20 @@ test('selection: selecting a sentence shows Wording, rewrites and replaces in te
       const card = document.getElementById('wording-assistant-host').shadowRoot.querySelector('.rw');
       return card && card.textContent.includes('Reworded: This is teh bad sentence');
     }, null, { timeout: 3000 });
+    const toneBtns = page.locator('#wording-assistant-host .rw .tones button');
+    assert.equal(await toneBtns.count(), 5);
+    assert.deepEqual(
+      await toneBtns.allTextContents(),
+      ['Professional', 'Simple', 'Casual', 'Formal', 'Meeting']
+    );
+    await page.locator('#wording-assistant-host .rw .tones button[data-tone="professional"]').click();
+    await page.waitForFunction(() => {
+      const card = document.getElementById('wording-assistant-host').shadowRoot.querySelector('.rw');
+      return card && card.textContent.includes('Professional: This is teh bad sentence');
+    }, null, { timeout: 3000 });
+    assert.ok((await page.locator('#wording-assistant-host .rw .tones button[data-tone="professional"]').getAttribute('class') || '').includes('active'));
     await page.locator('#wording-assistant-host .rw button[data-act="apply"]').click();
-    await page.waitForFunction(() => document.getElementById('ta').value === 'Reworded: This is teh bad sentence');
+    await page.waitForFunction(() => document.getElementById('ta').value === 'Professional: This is teh bad sentence');
     assert.equal(await page.locator('#wording-assistant-host .rw').isVisible(), false);
 
     // contenteditable selection -> Wording -> Replace

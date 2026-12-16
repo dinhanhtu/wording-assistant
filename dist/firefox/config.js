@@ -36,7 +36,8 @@
     'google/gemini-3.7-flash'
   ];
 
-  var TONES = ['neutral', 'concise', 'professional', 'friendly', 'academic'];
+  var TONES = ['neutral', 'professional', 'simple', 'casual', 'formal', 'meeting', 'concise', 'friendly', 'academic'];
+  var REWRITE_TONES = ['professional', 'simple', 'casual', 'formal', 'meeting'];
 
   function normalizeConfig(input) {
     var cfg = Object.assign({}, DEFAULTS);
@@ -76,6 +77,7 @@
     DEFAULTS: DEFAULTS,
     PRESETS: PRESETS,
     TONES: TONES,
+    REWRITE_TONES: REWRITE_TONES,
     normalizeConfig: normalizeConfig,
     chatUrl: chatUrl
   };

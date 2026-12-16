@@ -8,10 +8,20 @@
       : 'Detect and preserve the language of the text.';
   }
 
+  var TONE_INSTRUCTIONS = {
+    professional: 'Use a polished, professional tone.',
+    simple: 'Use simple, plain wording that is easy to understand.',
+    casual: 'Use a casual, conversational tone.',
+    formal: 'Use a formal, business-appropriate tone.',
+    meeting: 'Use a clear, concise tone suitable for a meeting update or meeting notes.',
+    concise: 'Keep the wording concise and direct.',
+    friendly: 'Use a warm, friendly tone.',
+    academic: 'Use a formal, academic tone.'
+  };
+
   function toneLine(cfg) {
-    return cfg.tone && cfg.tone !== 'neutral'
-      ? ' Prefer a ' + cfg.tone + ' tone.'
-      : '';
+    if (!cfg.tone || cfg.tone === 'neutral') return '';
+    return ' ' + (TONE_INSTRUCTIONS[cfg.tone] || ('Prefer a ' + cfg.tone + ' tone.'));
   }
 
   function buildMessages(text, cfg) {

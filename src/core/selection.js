@@ -98,6 +98,8 @@
       original: ctx.text,
       error: message,
       shadowMode: c.shadowMode,
+      tones: (W.config.REWRITE_TONES || []).slice(),
+      onTone: function (nextTone) { openRewrite(ctx, nextTone); },
       onDismiss: function () {
         current = null;
         W.overlay.clearSelection();
@@ -105,16 +107,24 @@
     });
   }
 
-  async function openRewrite(ctx) {
+  async function openRewrite(ctx, toneOverride) {
     var c = cfg();
     if (!c.enabled) return;
     cancelRequest();
     var mySeq = ++seq;
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     controller = ctrl;
-    W.overlay.showRewrite(ctx.field || null, ctx.rect, {
-      status: 'loading',
+    var tones = (W.config.REWRITE_TONES || ['professional', 'simple', 'casual', 'formal', 'meeting']).slice();
+    var tone = toneOverride || c.tone;
+    var activeTone = tones.indexOf(tone) !== -1 ? tone : '';
+    var common = {
       original: ctx.text,
+      tones: tones,
+      activeTone: activeTone,
+      onTone: function (nextTone) { openRewrite(ctx, nextTone); }
+    };
+    W.overlay.showRewrite(ctx.field || null, ctx.rect, Object.assign({}, common, {
+      status: 'loading',
       shadowMode: c.shadowMode,
       onDismiss: function () {
         if (ctrl) {
@@ -124,14 +134,13 @@
         current = null;
         W.overlay.clearSelection();
       }
-    });
+    }));
     try {
-      var result = await api.rewrite(ctx.text, ctrl ? ctrl.signal : undefined);
+      var result = await api.rewrite(ctx.text, ctrl ? ctrl.signal : undefined, toneOverride);
       if (mySeq !== seq) return;
       var canApply = ctx.kind === 'field';
-      W.overlay.showRewrite(ctx.field || null, ctx.rect, {
+      W.overlay.showRewrite(ctx.field || null, ctx.rect, Object.assign({}, common, {
         status: 'ready',
-        original: ctx.text,
         result: result,
         canApply: canApply,
         shadowMode: c.shadowMode,
@@ -166,7 +175,7 @@
           current = null;
           W.overlay.clearSelection();
         }
-      });
+      }));
     } catch (err) {
       if (mySeq !== seq) return;
       if (err && err.name === 'AbortError') return;
