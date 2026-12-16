@@ -1,0 +1,12 @@
+{
+  "name": "wording-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Inline wording checker and tips for Zen/Firefox, Chromium/Min, and Android WebView",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test:unit": "node --test tests/unit.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs",
+    "test": "node scripts/build.mjs && node --test tests/unit.test.mjs && node --test tests/browser.test.mjs"
+  }
+}
