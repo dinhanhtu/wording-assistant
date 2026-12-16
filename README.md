@@ -174,3 +174,28 @@ unlisted path produces a signed `wording-assistant@local` XPI in `web-ext-artifa
 XPI to `<zen-profile>/extensions/wording-assistant@local.xpi` and restart Zen. Listed publishing
 is done from https://addons.mozilla.org/developers/ (or the same `--channel listed` command) and
 needs listing copy, screenshots and review.
+
+
+## Publishing to the Chrome Web Store
+
+The Chromium MV3 build is packaged at `dist/wording-assistant-chromium.zip` (manifest at zip root).
+
+1. Create/register a Chrome Web Store developer account at https://chrome.google.com/webstore/devconsole
+   (one-time USD 5 registration fee, Google account).
+2. Developer Dashboard -> New item -> upload `dist/wording-assistant-chromium.zip`.
+3. Store listing: name "Wording Assistant", summary/description from README, category (Productivity),
+   icon (128px generated), at least one screenshot (1280x800 or 640x480).
+4. Privacy practices:
+   - Privacy policy URL: https://github.com/dinhanhtu/wording-assistant/blob/main/PRIVACY.md
+   - Data usage: website content + authentication info (sent only to the user-configured model endpoint).
+   - Permission justification:
+     - `storage`: save user settings (model, endpoint, language, tone).
+     - `<all_urls>` host permission / content scripts: detect editable fields on pages and inject the
+       inline wording marks, tip and selection-rewording overlay; background fetches the user-configured
+       OpenAI-compatible endpoint (including localhost OAuth gateway).
+5. Submit for review. Chrome signs and assigns the CWS extension ID automatically; updates are uploaded
+   as new ZIP versions in the dashboard.
+
+Programmatic upload requires Chrome Web Store API OAuth credentials (Chrome Web Store Publisher API
+client ID/secret + refresh token) for the developer account; without those, upload the ZIP in the
+developer dashboard.

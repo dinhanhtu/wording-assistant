@@ -188,6 +188,7 @@ buildExtension('firefox', 'manifest.firefox.json');
 buildExtension('firefox-amo', 'manifest.firefox-amo.json');
 writeZip('dist/wording-firefox.xpi', path.join(root, 'dist/firefox'));
 writeZip('dist/wording-assistant-amo.zip', path.join(root, 'dist/firefox-amo'));
+writeZip('dist/wording-assistant-chromium.zip', path.join(root, 'dist/chromium'));
 
 out('wording.core.js', coreBundle);
 out('wording.js', coreBundle + '\n' + bootstrap);
