@@ -1163,7 +1163,7 @@
         var range = selObj.getRangeAt(0);
         var common = range.commonAncestorContainer;
         var el = common.nodeType === 1 ? common : common.parentElement;
-        if (el && el.closest && el.closest('#wording-assistant-host, #wording-settings-host')) return null;
+        if (el && el.closest && el.closest('#wording-assistant-host, #wording-settings-host, #reply-assistant-host, #reply-settings-host')) return null;
         var rect = range.getBoundingClientRect();
         if (rect && (rect.width > 0 || rect.height > 0)) {
           return {
