@@ -54,13 +54,22 @@
   async function checkText(text, cfg, transport, signal) {
     var messages = W.prompt.buildMessages(text, cfg);
     var raw = transport
-      ? await transport({ messages: messages, config: cfg, text: text, signal: signal })
+      ? await transport({ messages: messages, config: cfg, text: text, signal: signal, kind: 'check' })
       : await directFetch({ messages: messages, config: cfg, signal: signal });
     return W.prompt.parseIssues(raw, text, cfg.maxIssues);
   }
 
+  async function rewriteText(text, cfg, transport, signal) {
+    var messages = W.prompt.buildRewriteMessages(text, cfg);
+    var raw = transport
+      ? await transport({ messages: messages, config: cfg, text: text, signal: signal, kind: 'rewrite' })
+      : await directFetch({ messages: messages, config: cfg, signal: signal });
+    return W.prompt.parseRewrite(raw);
+  }
+
   W.model = {
     checkText: checkText,
+    rewriteText: rewriteText,
     directFetch: directFetch,
     extractContent: extractContent
   };

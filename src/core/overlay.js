@@ -10,6 +10,10 @@
   var tipIssue = null;
   var pinned = false;
   var hideTimer = null;
+  var selBtn = null;
+  var rwCard = null;
+  var selHandler = null;
+  var rwState = null;
 
   function squiggle(hex) {
     return 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' ' +
@@ -45,7 +49,20 @@
       '.acts button{font:inherit;font-size:12px;padding:3px 10px;border-radius:6px;' +
         'border:1px solid #d0d7de;background:#f6f8fa;color:inherit;cursor:pointer}',
       '@media (prefers-color-scheme: dark){.acts button{background:#2d333b;border-color:#444c56}}',
-      '.acts .apply{background:#1f883d;border-color:#1f883d;color:#fff}'
+      '.acts .apply{background:#1f883d;border-color:#1f883d;color:#fff}',
+      '.selbtn{position:fixed;display:none;pointer-events:auto;padding:3px 10px;border-radius:999px;' +
+        'border:1px solid #2f6fed;background:#2f6fed;color:#fff;' +
+        'font:600 12px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer;' +
+        'box-shadow:0 2px 8px rgba(0,0,0,.22);z-index:3}',
+      '.rw{position:fixed;display:none;width:min(380px,calc(100vw - 16px));max-height:min(360px,calc(100vh - 16px));' +
+        'overflow:auto;box-sizing:border-box;background:#fff;color:#1f2328;border:1px solid #d0d7de;' +
+        'border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 12px;' +
+        'font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;pointer-events:auto;z-index:4}',
+      '@media (prefers-color-scheme: dark){.rw{background:#1f2328;color:#e6edf3;border-color:#3d444d}}',
+      '.orig-snip{font-size:12px;opacity:.65;white-space:pre-wrap;word-break:break-word;margin:4px 0 6px;' +
+        'padding-bottom:6px;border-bottom:1px solid rgba(128,128,128,.25)}',
+      '.result{white-space:pre-wrap;word-break:break-word;font-weight:500}',
+      '.err{color:#d00}'
     ].join('\n');
   }
 
@@ -81,6 +98,34 @@
       pop.className = 'pop';
       pop.setAttribute('role', 'tooltip');
       shadow.appendChild(pop);
+      selBtn = document.createElement('button');
+      selBtn.type = 'button';
+      selBtn.className = 'selbtn';
+      selBtn.textContent = 'Wording';
+      selBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      selBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var fn = selHandler;
+        if (fn) fn();
+      });
+      shadow.appendChild(selBtn);
+      rwCard = document.createElement('div');
+      rwCard.className = 'rw';
+      rwCard.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      rwCard.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+        if (!btn || !rwState) return;
+        var act = btn.getAttribute('data-act');
+        var st = rwState;
+        if (act === 'dismiss') {
+          if (st.onDismiss) st.onDismiss();
+          return;
+        }
+        if (act === 'apply' && st.onApply) st.onApply(st.result);
+        if (act === 'copy' && st.onCopy) st.onCopy(st.result);
+      });
+      shadow.appendChild(rwCard);
       bindPopup();
     }
     if (host.parentNode !== parent) parent.appendChild(host);
@@ -203,9 +248,102 @@
     });
   }
 
+  function placeNear(el, rect, preferBelow) {
+    el.style.display = 'block';
+    el.style.visibility = 'hidden';
+    var w = el.offsetWidth;
+    var h = el.offsetHeight;
+    var left = Math.min(window.innerWidth - w - 8, Math.max(8, rect.left));
+    var top = rect.bottom + 6;
+    if (preferBelow === false || top + h > window.innerHeight - 8) {
+      top = Math.max(8, rect.top - h - 6);
+    }
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
+    el.style.visibility = 'visible';
+  }
+
+  function showSelectionAction(field, rect, onClick, shadowMode) {
+    ensureHost(field, shadowMode || 'closed');
+    selHandler = onClick || null;
+    placeNear(selBtn, rect, true);
+  }
+
+  function hideSelectionAction() {
+    if (selBtn) selBtn.style.display = 'none';
+    selHandler = null;
+  }
+
+  function clearSelection() {
+    if (selBtn) selBtn.style.display = 'none';
+    if (rwCard) rwCard.style.display = 'none';
+    selHandler = null;
+    rwState = null;
+  }
+
+  function showRewrite(field, rect, state) {
+    ensureHost(field, state.shadowMode || 'closed');
+    hideSelectionAction();
+    rwState = state;
+    while (rwCard.firstChild) rwCard.removeChild(rwCard.firstChild);
+    var title = document.createElement('div');
+    title.className = 'lab';
+    title.textContent = state.status === 'loading' ? 'Wording\u2026' : 'Wording';
+    rwCard.appendChild(title);
+    if (state.original) {
+      var orig = document.createElement('div');
+      orig.className = 'orig-snip';
+      orig.textContent = state.original;
+      rwCard.appendChild(orig);
+    }
+    if (state.status === 'loading') {
+      var wait = document.createElement('div');
+      wait.className = 'reason';
+      wait.textContent = 'Rewriting...';
+      rwCard.appendChild(wait);
+    } else if (state.status === 'error') {
+      var err = document.createElement('div');
+      err.className = 'err';
+      err.textContent = state.error || 'Failed to reword';
+      rwCard.appendChild(err);
+    } else {
+      var res = document.createElement('div');
+      res.className = 'result';
+      res.textContent = state.result;
+      rwCard.appendChild(res);
+    }
+    var acts = document.createElement('div');
+    acts.className = 'acts';
+    if (state.status === 'ready') {
+      if (state.canApply) {
+        var applyBtn = document.createElement('button');
+        applyBtn.type = 'button';
+        applyBtn.setAttribute('data-act', 'apply');
+        applyBtn.className = 'apply';
+        applyBtn.textContent = 'Replace';
+        acts.appendChild(applyBtn);
+      }
+      if (state.onCopy) {
+        var copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.setAttribute('data-act', 'copy');
+        copyBtn.textContent = 'Copy';
+        acts.appendChild(copyBtn);
+      }
+    }
+    var dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.setAttribute('data-act', 'dismiss');
+    dismissBtn.textContent = 'Dismiss';
+    acts.appendChild(dismissBtn);
+    rwCard.appendChild(acts);
+    placeNear(rwCard, rect, true);
+  }
+
   function clear() {
     clearMarks();
     hide(true);
+    clearSelection();
     entries = [];
   }
 
@@ -215,9 +353,21 @@
       marks: layer ? layer.querySelectorAll('.mark').length : 0,
       issues: entries.length,
       popVisible: !!pop && pop.style.display === 'block',
-      popText: pop ? pop.textContent : ''
+      popText: pop ? pop.textContent : '',
+      selButtonVisible: !!selBtn && selBtn.style.display !== 'none',
+      rewriteVisible: !!rwCard && rwCard.style.display !== 'none',
+      rewriteText: rwCard ? rwCard.textContent : ''
     };
   }
 
-  W.overlay = { render: render, clear: clear, hide: hide, getDebug: getDebug };
+  W.overlay = {
+    render: render,
+    clear: clear,
+    hide: hide,
+    showSelectionAction: showSelectionAction,
+    hideSelectionAction: hideSelectionAction,
+    clearSelection: clearSelection,
+    showRewrite: showRewrite,
+    getDebug: getDebug
+  };
 })(globalThis);

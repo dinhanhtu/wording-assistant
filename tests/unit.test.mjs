@@ -116,3 +116,20 @@ test('normalizeSeverity maps synonyms and defaults to wording', () => {
   }, text, 5);
   assert.equal(out[0].severity, 'grammar');
 });
+
+
+test('buildRewriteMessages and parseRewrite handle JSON, fenced JSON and plain text', () => {
+  const msgs = W.prompt.buildRewriteMessages('i has a idea', { language: 'English', tone: 'concise' });
+  assert.equal(msgs.length, 2);
+  assert.match(msgs[0].content, /rewrites the selected sentence/);
+  assert.match(msgs[0].content, /"rewrite"/);
+  assert.equal(msgs[1].content, 'i has a idea');
+
+  assert.equal(W.prompt.parseRewrite('{"rewrite":"I have an idea."}'), 'I have an idea.');
+  assert.equal(W.prompt.parseRewrite('```json\n{"rewrite":"I have an idea."}\n```'), 'I have an idea.');
+  assert.equal(W.prompt.parseRewrite('{"suggestion":"Better."}'), 'Better.');
+  assert.equal(W.prompt.parseRewrite('Plain rewritten text.'), 'Plain rewritten text.');
+  assert.equal(W.prompt.parseRewrite({ rewrite: '  Object rewrite  ' }), 'Object rewrite');
+  assert.throws(() => W.prompt.parseRewrite(''), /empty rewrite/);
+  assert.throws(() => W.prompt.parseRewrite('{}'), /empty rewrite/);
+});

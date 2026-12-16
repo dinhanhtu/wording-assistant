@@ -1,0 +1,14 @@
+[Unit]
+Description=Wording Assistant OAuth helper (omp auth-broker + auth-gateway)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/run/current-system/sw/bin/node /home/travis/Develop/wording/companion/oauth-helper.mjs
+Restart=always
+RestartSec=3
+Environment=HOME=/home/travis
+Environment=PATH=/home/travis/.bun/bin:/run/current-system/sw/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=default.target

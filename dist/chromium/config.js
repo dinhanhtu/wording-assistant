@@ -14,7 +14,11 @@
     maxIssues: 5,
     maxTextChars: 4000,
     showSettingsButton: false,
-    shadowMode: 'closed'
+    shadowMode: 'closed',
+    selectionAction: true,
+    selectionMinChars: 4,
+    authMode: 'apiKey',
+    helperUrl: 'http://127.0.0.1:9321'
   };
 
   var PRESETS = [
@@ -24,7 +28,12 @@
     'qwen-gw-235b',
     'qwen-gw-coder-next',
     'gemini-gw-2-5-flash',
-    'gpt-4o-mini'
+    'gpt-4o-mini',
+    'alibaba-token-plan/qwen3.6-flash',
+    'alibaba-token-plan/qwen3.8-flash',
+    'anthropic/claude-sonnet-5-5',
+    'anthropic/claude-haiku-5-5',
+    'google/gemini-3.7-flash'
   ];
 
   var TONES = ['neutral', 'concise', 'professional', 'friendly', 'academic'];
@@ -48,6 +57,10 @@
     cfg.maxTextChars = Math.max(200, Number(cfg.maxTextChars) || DEFAULTS.maxTextChars);
     cfg.showSettingsButton = !!cfg.showSettingsButton;
     cfg.shadowMode = cfg.shadowMode === 'open' ? 'open' : 'closed';
+    cfg.selectionAction = cfg.selectionAction !== false;
+    cfg.selectionMinChars = Math.max(1, Number(cfg.selectionMinChars) || DEFAULTS.selectionMinChars);
+    cfg.authMode = cfg.authMode === 'ompGateway' ? 'ompGateway' : 'apiKey';
+    cfg.helperUrl = String(cfg.helperUrl || DEFAULTS.helperUrl).trim().replace(/\/+$/, '');
     return cfg;
   }
 

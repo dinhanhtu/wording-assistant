@@ -2,13 +2,21 @@
   'use strict';
   var W = root.__wording;
 
-  function buildMessages(text, cfg) {
-    var language = cfg.language && cfg.language !== 'auto'
-      ? 'The text is in ' + cfg.language + '; check wording in that language.'
-      : 'Detect the language of the text and check wording in that language.';
-    var tone = cfg.tone && cfg.tone !== 'neutral'
-      ? ' Prefer a ' + cfg.tone + ' tone when suggesting improvements.'
+  function languageLine(cfg) {
+    return cfg.language && cfg.language !== 'auto'
+      ? 'The text is in ' + cfg.language + '; use that language.'
+      : 'Detect and preserve the language of the text.';
+  }
+
+  function toneLine(cfg) {
+    return cfg.tone && cfg.tone !== 'neutral'
+      ? ' Prefer a ' + cfg.tone + ' tone.'
       : '';
+  }
+
+  function buildMessages(text, cfg) {
+    var language = languageLine(cfg);
+    var tone = toneLine(cfg);
     var system = [
       'You are an inline wording assistant that reviews text a user is typing in a web form.',
       language,
@@ -136,9 +144,62 @@
     return issue.start + ':' + issue.end + ':' + issue.original + ':' + issue.suggestion;
   }
 
+  function buildRewriteMessages(text, cfg) {
+    var system = [
+      'You are a writing assistant that rewrites the selected sentence or paragraph.',
+      languageLine(cfg),
+      'Improve wording, grammar, clarity and flow while preserving the original meaning, intent and level of detail.' + toneLine(cfg),
+      'Return ONLY a JSON object of the form {"rewrite":"<rewritten text>"}. Do not include explanations or markdown fences.',
+      'Keep the same language and paragraph breaks. If no improvement is needed, return the original text.'
+    ].join(' ');
+    return [
+      { role: 'system', content: system },
+      { role: 'user', content: String(text) }
+    ];
+  }
+
+  function rewriteValue(data) {
+    if (!data || typeof data !== 'object') return null;
+    var v = data.rewrite !== undefined ? data.rewrite
+      : (data.suggestion !== undefined ? data.suggestion : data.text);
+    return typeof v === 'string' ? v.trim() : null;
+  }
+
+  function parseRewrite(raw) {
+    var out = '';
+    if (raw && typeof raw === 'object') {
+      out = rewriteValue(raw) || '';
+    } else if (typeof raw === 'string') {
+      var s = raw.trim();
+      s = s.replace(/^```(?:json|text)?\s*/i, '').replace(/\s*```$/, '').trim();
+      if (s) {
+        if (s[0] === '{' || s[0] === '[') {
+          try {
+            out = rewriteValue(JSON.parse(s)) || '';
+          } catch (e) {}
+          if (!out) {
+            var first = s.indexOf('{');
+            var last = s.lastIndexOf('}');
+            if (first !== -1 && last > first && (first !== 0 || last !== s.length - 1)) {
+              try { out = rewriteValue(JSON.parse(s.slice(first, last + 1))) || ''; } catch (e) {}
+            }
+          }
+          if (!out) throw new Error('Model returned an empty rewrite');
+        } else {
+          out = s;
+        }
+      }
+    }
+    out = String(out || '').trim();
+    if (!out) throw new Error('Model returned an empty rewrite');
+    return out;
+  }
+
   W.prompt = {
     buildMessages: buildMessages,
+    buildRewriteMessages: buildRewriteMessages,
     parseIssues: parseIssues,
+    parseRewrite: parseRewrite,
     issueSignature: issueSignature
   };
 })(globalThis);

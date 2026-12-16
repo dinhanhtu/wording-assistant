@@ -3,10 +3,11 @@
   var api = globalThis.browser || globalThis.chrome;
   var cfgMod = globalThis.__wording.config;
   var $ = function (id) { return document.getElementById(id); };
+  var allModels = [];
+  var loginId = null;
+  var loginTimer = null;
 
-  function setStatus(text) {
-    $('status').textContent = text || '';
-  }
+  function setStatus(text) { $('status').textContent = text || ''; }
 
   function fillPresets() {
     var dl = $('model-presets');
@@ -24,18 +25,28 @@
     });
   }
 
+  function updateAuthUi() {
+    var oauth = $('authMode').value === 'ompGateway';
+    $('oauthBox').style.display = oauth ? 'block' : 'none';
+    $('modelPicker').style.display = oauth ? 'block' : 'none';
+  }
+
   function load() {
     return Promise.resolve(api.storage.local.get('wordingConfig')).then(function (res) {
       var cfg = cfgMod.normalizeConfig(
         Object.assign({}, (res && res.wordingConfig) || {}, { showSettingsButton: false })
       );
       $('enabled').checked = cfg.enabled;
+      $('selectionAction').checked = cfg.selectionAction;
+      $('authMode').value = cfg.authMode;
+      $('helperUrl').value = cfg.helperUrl;
       $('model').value = cfg.model;
       $('baseUrl').value = cfg.baseUrl;
       $('apiKey').value = cfg.apiKey;
       $('language').value = cfg.language;
       $('tone').value = cfg.tone;
       $('debounceMs').value = String(cfg.debounceMs);
+      updateAuthUi();
     });
   }
 
@@ -43,6 +54,9 @@
     return Promise.resolve(api.storage.local.get('wordingConfig')).then(function (res) {
       var merged = Object.assign({}, (res && res.wordingConfig) || {}, {
         enabled: $('enabled').checked,
+        selectionAction: $('selectionAction').checked,
+        authMode: $('authMode').value,
+        helperUrl: $('helperUrl').value,
         model: $('model').value,
         baseUrl: $('baseUrl').value,
         apiKey: $('apiKey').value,
@@ -60,7 +74,7 @@
 
   function testModel() {
     setStatus('Testing...');
-    return save().then(function (cfg) {
+    return save().then(function () {
       var messages = [
         { role: 'system', content: 'Reply with only the word OK.' },
         { role: 'user', content: 'Test' }
@@ -74,13 +88,191 @@
     });
   }
 
+  function helperFetch(path, options) {
+    var base = $('helperUrl').value.trim().replace(/\/+$/, '') || 'http://127.0.0.1:9321';
+    return fetch(base + path, options).then(function (res) {
+      return res.text().then(function (text) {
+        var data;
+        try { data = JSON.parse(text); } catch (e) { data = null; }
+        if (!res.ok) {
+          throw new Error((data && data.error) || ('helper HTTP ' + res.status));
+        }
+        return data;
+      });
+    });
+  }
+
+  function renderModelOptions(filterText) {
+    var select = $('modelSelect');
+    var filter = String(filterText || '').trim().toLowerCase();
+    while (select.firstChild) select.removeChild(select.firstChild);
+    var shown = 0;
+    allModels.forEach(function (id) {
+      if (filter && id.toLowerCase().indexOf(filter) === -1) return;
+      var o = document.createElement('option');
+      o.value = id;
+      o.textContent = id;
+      select.appendChild(o);
+      shown++;
+    });
+    $('modelStatus').textContent = shown + ' of ' + allModels.length + ' models';
+  }
+
+  function loadModels() {
+    $('modelStatus').textContent = 'Loading models...';
+    return helperFetch('/models').then(function (data) {
+      var list = (data && data.data) || [];
+      allModels = list.map(function (m) { return String(m.id || ''); }).filter(Boolean).sort();
+      renderModelOptions($('modelFilter').value);
+      if (!$('model').value && allModels.length) $('model').value = allModels[0];
+    }).catch(function (err) {
+      $('modelStatus').textContent = 'Load failed: ' + String((err && err.message) || err);
+    });
+  }
+
+  function renderProviders(providers) {
+    var wrap = $('providerRows');
+    while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+    (providers || []).forEach(function (p) {
+      var row = document.createElement('div');
+      row.className = 'provider-row';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Login ' + p.label;
+      btn.addEventListener('click', function () { startLogin(p.id); });
+      var st = document.createElement('span');
+      st.className = 'provider-status';
+      st.textContent = p.loggedIn ? 'logged in' : 'not logged in';
+      row.appendChild(btn);
+      row.appendChild(st);
+      wrap.appendChild(row);
+    });
+  }
+
+  function stopLoginPoll() {
+    clearTimeout(loginTimer);
+    loginTimer = null;
+  }
+
+  function updateLoginUi(session) {
+    var progress = $('loginProgress');
+    while (progress.firstChild) progress.removeChild(progress.firstChild);
+    if (!session) return;
+    if (session.instructions) {
+      var instr = document.createElement('div');
+      instr.textContent = session.instructions;
+      progress.appendChild(instr);
+    }
+    if (session.url) {
+      var link = document.createElement('a');
+      link.href = session.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Open login page';
+      progress.appendChild(link);
+    }
+    if (session.running && !session.url && !session.prompt) {
+      progress.appendChild(document.createTextNode('Starting login...'));
+    }
+    if (session.done) {
+      progress.appendChild(document.createTextNode(session.status === 'done' ? 'Login complete.' : ('Login failed: ' + (session.error || session.status))));
+    }
+    var box = $('promptBox');
+    if (session.prompt && !session.done) {
+      box.style.display = 'block';
+      $('promptLabel').textContent = session.prompt;
+    } else {
+      box.style.display = 'none';
+    }
+  }
+
+  function pollLogin() {
+    if (!loginId) return;
+    helperFetch('/login/' + encodeURIComponent(loginId)).then(function (session) {
+      updateLoginUi(session);
+      if (session.done) {
+        stopLoginPoll();
+        if (session.status === 'done') {
+          $('oauthStatus').textContent = 'Logged in. Refreshing models...';
+          helperFetch('/providers?refresh=1').then(function (d) {
+            renderProviders(d.providers || []);
+            return loadModels();
+          }).catch(function () {});
+        }
+        return;
+      }
+      loginTimer = setTimeout(pollLogin, 1200);
+    }).catch(function (err) {
+      $('loginProgress').textContent = 'Poll failed: ' + String((err && err.message) || err);
+      stopLoginPoll();
+    });
+  }
+
+  function startLogin(provider) {
+    stopLoginPoll();
+    $('loginBox').style.display = 'block';
+    $('loginProgress').textContent = 'Starting login...';
+    $('promptBox').style.display = 'none';
+    helperFetch('/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: provider })
+    }).then(function (session) {
+      loginId = session.id;
+      updateLoginUi(session);
+      pollLogin();
+    }).catch(function (err) {
+      $('loginProgress').textContent = 'Login failed: ' + String((err && err.message) || err);
+    });
+  }
+
+  function sendPrompt() {
+    if (!loginId) return;
+    var text = $('promptInput').value;
+    helperFetch('/login/' + encodeURIComponent(loginId) + '/input', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    }).then(function (session) {
+      $('promptInput').value = '';
+      updateLoginUi(session);
+    }).catch(function (err) {
+      $('loginProgress').textContent = 'Input failed: ' + String((err && err.message) || err);
+    });
+  }
+
+  function connectOauth() {
+    $('oauthStatus').textContent = 'Connecting...';
+    helperFetch('/config').then(function (cfg) {
+      $('baseUrl').value = cfg.gatewayUrl || '';
+      $('apiKey').value = cfg.gatewayToken || '';
+      $('oauthStatus').textContent = 'Connected. Pick a model and Save.';
+      renderProviders(cfg.providers || []);
+      $('loginBox').style.display = 'block';
+      return loadModels();
+    }).catch(function (err) {
+      $('oauthStatus').textContent = 'Connect failed (is the helper service running?): ' +
+        String((err && err.message) || err);
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     fillPresets();
     load().catch(function (err) { setStatus('Load failed: ' + err.message); });
+    $('authMode').addEventListener('change', updateAuthUi);
     $('save').addEventListener('click', function () {
       save().then(function () { setStatus('Saved'); })
         .catch(function (err) { setStatus('Save failed: ' + err.message); });
     });
     $('test').addEventListener('click', testModel);
+    $('connectOauth').addEventListener('click', connectOauth);
+    $('loadModels').addEventListener('click', loadModels);
+    $('modelFilter').addEventListener('input', function () {
+      renderModelOptions($('modelFilter').value);
+    });
+    $('modelSelect').addEventListener('change', function () {
+      if ($('modelSelect').value) $('model').value = $('modelSelect').value;
+    });
+    $('promptSend').addEventListener('click', sendPrompt);
   });
 })();

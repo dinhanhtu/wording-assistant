@@ -14,7 +14,11 @@
     maxIssues: 5,
     maxTextChars: 4000,
     showSettingsButton: false,
-    shadowMode: 'closed'
+    shadowMode: 'closed',
+    selectionAction: true,
+    selectionMinChars: 4,
+    authMode: 'apiKey',
+    helperUrl: 'http://127.0.0.1:9321'
   };
 
   var PRESETS = [
@@ -24,7 +28,12 @@
     'qwen-gw-235b',
     'qwen-gw-coder-next',
     'gemini-gw-2-5-flash',
-    'gpt-4o-mini'
+    'gpt-4o-mini',
+    'alibaba-token-plan/qwen3.6-flash',
+    'alibaba-token-plan/qwen3.8-flash',
+    'anthropic/claude-sonnet-5-5',
+    'anthropic/claude-haiku-5-5',
+    'google/gemini-3.7-flash'
   ];
 
   var TONES = ['neutral', 'concise', 'professional', 'friendly', 'academic'];
@@ -48,6 +57,10 @@
     cfg.maxTextChars = Math.max(200, Number(cfg.maxTextChars) || DEFAULTS.maxTextChars);
     cfg.showSettingsButton = !!cfg.showSettingsButton;
     cfg.shadowMode = cfg.shadowMode === 'open' ? 'open' : 'closed';
+    cfg.selectionAction = cfg.selectionAction !== false;
+    cfg.selectionMinChars = Math.max(1, Number(cfg.selectionMinChars) || DEFAULTS.selectionMinChars);
+    cfg.authMode = cfg.authMode === 'ompGateway' ? 'ompGateway' : 'apiKey';
+    cfg.helperUrl = String(cfg.helperUrl || DEFAULTS.helperUrl).trim().replace(/\/+$/, '');
     return cfg;
   }
 
@@ -72,13 +85,21 @@
   'use strict';
   var W = root.__wording;
 
-  function buildMessages(text, cfg) {
-    var language = cfg.language && cfg.language !== 'auto'
-      ? 'The text is in ' + cfg.language + '; check wording in that language.'
-      : 'Detect the language of the text and check wording in that language.';
-    var tone = cfg.tone && cfg.tone !== 'neutral'
-      ? ' Prefer a ' + cfg.tone + ' tone when suggesting improvements.'
+  function languageLine(cfg) {
+    return cfg.language && cfg.language !== 'auto'
+      ? 'The text is in ' + cfg.language + '; use that language.'
+      : 'Detect and preserve the language of the text.';
+  }
+
+  function toneLine(cfg) {
+    return cfg.tone && cfg.tone !== 'neutral'
+      ? ' Prefer a ' + cfg.tone + ' tone.'
       : '';
+  }
+
+  function buildMessages(text, cfg) {
+    var language = languageLine(cfg);
+    var tone = toneLine(cfg);
     var system = [
       'You are an inline wording assistant that reviews text a user is typing in a web form.',
       language,
@@ -206,9 +227,62 @@
     return issue.start + ':' + issue.end + ':' + issue.original + ':' + issue.suggestion;
   }
 
+  function buildRewriteMessages(text, cfg) {
+    var system = [
+      'You are a writing assistant that rewrites the selected sentence or paragraph.',
+      languageLine(cfg),
+      'Improve wording, grammar, clarity and flow while preserving the original meaning, intent and level of detail.' + toneLine(cfg),
+      'Return ONLY a JSON object of the form {"rewrite":"<rewritten text>"}. Do not include explanations or markdown fences.',
+      'Keep the same language and paragraph breaks. If no improvement is needed, return the original text.'
+    ].join(' ');
+    return [
+      { role: 'system', content: system },
+      { role: 'user', content: String(text) }
+    ];
+  }
+
+  function rewriteValue(data) {
+    if (!data || typeof data !== 'object') return null;
+    var v = data.rewrite !== undefined ? data.rewrite
+      : (data.suggestion !== undefined ? data.suggestion : data.text);
+    return typeof v === 'string' ? v.trim() : null;
+  }
+
+  function parseRewrite(raw) {
+    var out = '';
+    if (raw && typeof raw === 'object') {
+      out = rewriteValue(raw) || '';
+    } else if (typeof raw === 'string') {
+      var s = raw.trim();
+      s = s.replace(/^```(?:json|text)?\s*/i, '').replace(/\s*```$/, '').trim();
+      if (s) {
+        if (s[0] === '{' || s[0] === '[') {
+          try {
+            out = rewriteValue(JSON.parse(s)) || '';
+          } catch (e) {}
+          if (!out) {
+            var first = s.indexOf('{');
+            var last = s.lastIndexOf('}');
+            if (first !== -1 && last > first && (first !== 0 || last !== s.length - 1)) {
+              try { out = rewriteValue(JSON.parse(s.slice(first, last + 1))) || ''; } catch (e) {}
+            }
+          }
+          if (!out) throw new Error('Model returned an empty rewrite');
+        } else {
+          out = s;
+        }
+      }
+    }
+    out = String(out || '').trim();
+    if (!out) throw new Error('Model returned an empty rewrite');
+    return out;
+  }
+
   W.prompt = {
     buildMessages: buildMessages,
+    buildRewriteMessages: buildRewriteMessages,
     parseIssues: parseIssues,
+    parseRewrite: parseRewrite,
     issueSignature: issueSignature
   };
 })(globalThis);
@@ -269,13 +343,22 @@
   async function checkText(text, cfg, transport, signal) {
     var messages = W.prompt.buildMessages(text, cfg);
     var raw = transport
-      ? await transport({ messages: messages, config: cfg, text: text, signal: signal })
+      ? await transport({ messages: messages, config: cfg, text: text, signal: signal, kind: 'check' })
       : await directFetch({ messages: messages, config: cfg, signal: signal });
     return W.prompt.parseIssues(raw, text, cfg.maxIssues);
   }
 
+  async function rewriteText(text, cfg, transport, signal) {
+    var messages = W.prompt.buildRewriteMessages(text, cfg);
+    var raw = transport
+      ? await transport({ messages: messages, config: cfg, text: text, signal: signal, kind: 'rewrite' })
+      : await directFetch({ messages: messages, config: cfg, signal: signal });
+    return W.prompt.parseRewrite(raw);
+  }
+
   W.model = {
     checkText: checkText,
+    rewriteText: rewriteText,
     directFetch: directFetch,
     extractContent: extractContent
   };
@@ -513,12 +596,87 @@
     return true;
   }
 
+  function unionRects(rects) {
+    if (!rects.length) return null;
+    var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    rects.forEach(function (r) {
+      left = Math.min(left, r.left);
+      top = Math.min(top, r.top);
+      right = Math.max(right, r.right);
+      bottom = Math.max(bottom, r.bottom);
+    });
+    return { left: left, top: top, right: right, bottom: bottom, width: right - left, height: bottom - top };
+  }
+
+  function domOffset(field, node, offset) {
+    var walked = 0;
+    var found = -1;
+    function visit(el) {
+      if (found !== -1) return true;
+      if (el === node && el.nodeType === 3) {
+        found = walked + Math.min(offset, el.nodeValue.length);
+        return true;
+      }
+      if (el.nodeType === 3) {
+        walked += el.nodeValue.length;
+        return false;
+      }
+      if (el.nodeType === 1) {
+        for (var i = 0; i < el.childNodes.length; i++) {
+          if (el === node && i === offset) {
+            found = walked;
+            return true;
+          }
+          if (visit(el.childNodes[i])) return true;
+        }
+        if (el === node && offset >= el.childNodes.length) {
+          found = walked;
+          return true;
+        }
+      }
+      return false;
+    }
+    visit(field);
+    return found;
+  }
+
+  function getFieldSelection(field) {
+    if (!field) return null;
+    if (!field.isContentEditable) {
+      var start = field.selectionStart;
+      var end = field.selectionEnd;
+      if (start == null || end == null || end <= start) return null;
+      var text = field.value.slice(start, end);
+      if (!text) return null;
+      var measured = measureInput(field, [{ start: start, end: end, original: text }], field.value);
+      var rects = measured.length ? measured[0].rects : [];
+      var rect = unionRects(rects) || field.getBoundingClientRect();
+      return { start: start, end: end, text: text, rect: rect, rects: rects };
+    }
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+    var range = sel.getRangeAt(0);
+    var common = range.commonAncestorContainer;
+    if (common !== field && !field.contains(common)) return null;
+    var s = domOffset(field, range.startContainer, range.startOffset);
+    var e = domOffset(field, range.endContainer, range.endOffset);
+    if (s < 0 || e <= s) return null;
+    var selectedText = (field.textContent || '').slice(s, e);
+    if (!selectedText) return null;
+    var domRectsList = domRects(range);
+    var b = range.getBoundingClientRect();
+    var r = (b.width > 0 || b.height > 0) ? { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height } : unionRects(domRectsList);
+    if (!r) return null;
+    return { start: s, end: e, text: selectedText, rect: r, rects: domRectsList };
+  }
+
   W.fields = {
     resolveField: resolveField,
     isDisabledField: isDisabledField,
     getText: getText,
     measureIssueRects: measureIssueRects,
-    applySuggestion: applySuggestion
+    applySuggestion: applySuggestion,
+    getFieldSelection: getFieldSelection
   };
 })(globalThis);
 
@@ -534,6 +692,10 @@
   var tipIssue = null;
   var pinned = false;
   var hideTimer = null;
+  var selBtn = null;
+  var rwCard = null;
+  var selHandler = null;
+  var rwState = null;
 
   function squiggle(hex) {
     return 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' ' +
@@ -569,7 +731,20 @@
       '.acts button{font:inherit;font-size:12px;padding:3px 10px;border-radius:6px;' +
         'border:1px solid #d0d7de;background:#f6f8fa;color:inherit;cursor:pointer}',
       '@media (prefers-color-scheme: dark){.acts button{background:#2d333b;border-color:#444c56}}',
-      '.acts .apply{background:#1f883d;border-color:#1f883d;color:#fff}'
+      '.acts .apply{background:#1f883d;border-color:#1f883d;color:#fff}',
+      '.selbtn{position:fixed;display:none;pointer-events:auto;padding:3px 10px;border-radius:999px;' +
+        'border:1px solid #2f6fed;background:#2f6fed;color:#fff;' +
+        'font:600 12px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer;' +
+        'box-shadow:0 2px 8px rgba(0,0,0,.22);z-index:3}',
+      '.rw{position:fixed;display:none;width:min(380px,calc(100vw - 16px));max-height:min(360px,calc(100vh - 16px));' +
+        'overflow:auto;box-sizing:border-box;background:#fff;color:#1f2328;border:1px solid #d0d7de;' +
+        'border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 12px;' +
+        'font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;pointer-events:auto;z-index:4}',
+      '@media (prefers-color-scheme: dark){.rw{background:#1f2328;color:#e6edf3;border-color:#3d444d}}',
+      '.orig-snip{font-size:12px;opacity:.65;white-space:pre-wrap;word-break:break-word;margin:4px 0 6px;' +
+        'padding-bottom:6px;border-bottom:1px solid rgba(128,128,128,.25)}',
+      '.result{white-space:pre-wrap;word-break:break-word;font-weight:500}',
+      '.err{color:#d00}'
     ].join('\n');
   }
 
@@ -605,6 +780,34 @@
       pop.className = 'pop';
       pop.setAttribute('role', 'tooltip');
       shadow.appendChild(pop);
+      selBtn = document.createElement('button');
+      selBtn.type = 'button';
+      selBtn.className = 'selbtn';
+      selBtn.textContent = 'Wording';
+      selBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      selBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var fn = selHandler;
+        if (fn) fn();
+      });
+      shadow.appendChild(selBtn);
+      rwCard = document.createElement('div');
+      rwCard.className = 'rw';
+      rwCard.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      rwCard.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+        if (!btn || !rwState) return;
+        var act = btn.getAttribute('data-act');
+        var st = rwState;
+        if (act === 'dismiss') {
+          if (st.onDismiss) st.onDismiss();
+          return;
+        }
+        if (act === 'apply' && st.onApply) st.onApply(st.result);
+        if (act === 'copy' && st.onCopy) st.onCopy(st.result);
+      });
+      shadow.appendChild(rwCard);
       bindPopup();
     }
     if (host.parentNode !== parent) parent.appendChild(host);
@@ -727,9 +930,102 @@
     });
   }
 
+  function placeNear(el, rect, preferBelow) {
+    el.style.display = 'block';
+    el.style.visibility = 'hidden';
+    var w = el.offsetWidth;
+    var h = el.offsetHeight;
+    var left = Math.min(window.innerWidth - w - 8, Math.max(8, rect.left));
+    var top = rect.bottom + 6;
+    if (preferBelow === false || top + h > window.innerHeight - 8) {
+      top = Math.max(8, rect.top - h - 6);
+    }
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
+    el.style.visibility = 'visible';
+  }
+
+  function showSelectionAction(field, rect, onClick, shadowMode) {
+    ensureHost(field, shadowMode || 'closed');
+    selHandler = onClick || null;
+    placeNear(selBtn, rect, true);
+  }
+
+  function hideSelectionAction() {
+    if (selBtn) selBtn.style.display = 'none';
+    selHandler = null;
+  }
+
+  function clearSelection() {
+    if (selBtn) selBtn.style.display = 'none';
+    if (rwCard) rwCard.style.display = 'none';
+    selHandler = null;
+    rwState = null;
+  }
+
+  function showRewrite(field, rect, state) {
+    ensureHost(field, state.shadowMode || 'closed');
+    hideSelectionAction();
+    rwState = state;
+    while (rwCard.firstChild) rwCard.removeChild(rwCard.firstChild);
+    var title = document.createElement('div');
+    title.className = 'lab';
+    title.textContent = state.status === 'loading' ? 'Wording\u2026' : 'Wording';
+    rwCard.appendChild(title);
+    if (state.original) {
+      var orig = document.createElement('div');
+      orig.className = 'orig-snip';
+      orig.textContent = state.original;
+      rwCard.appendChild(orig);
+    }
+    if (state.status === 'loading') {
+      var wait = document.createElement('div');
+      wait.className = 'reason';
+      wait.textContent = 'Rewriting...';
+      rwCard.appendChild(wait);
+    } else if (state.status === 'error') {
+      var err = document.createElement('div');
+      err.className = 'err';
+      err.textContent = state.error || 'Failed to reword';
+      rwCard.appendChild(err);
+    } else {
+      var res = document.createElement('div');
+      res.className = 'result';
+      res.textContent = state.result;
+      rwCard.appendChild(res);
+    }
+    var acts = document.createElement('div');
+    acts.className = 'acts';
+    if (state.status === 'ready') {
+      if (state.canApply) {
+        var applyBtn = document.createElement('button');
+        applyBtn.type = 'button';
+        applyBtn.setAttribute('data-act', 'apply');
+        applyBtn.className = 'apply';
+        applyBtn.textContent = 'Replace';
+        acts.appendChild(applyBtn);
+      }
+      if (state.onCopy) {
+        var copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.setAttribute('data-act', 'copy');
+        copyBtn.textContent = 'Copy';
+        acts.appendChild(copyBtn);
+      }
+    }
+    var dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.setAttribute('data-act', 'dismiss');
+    dismissBtn.textContent = 'Dismiss';
+    acts.appendChild(dismissBtn);
+    rwCard.appendChild(acts);
+    placeNear(rwCard, rect, true);
+  }
+
   function clear() {
     clearMarks();
     hide(true);
+    clearSelection();
     entries = [];
   }
 
@@ -739,11 +1035,227 @@
       marks: layer ? layer.querySelectorAll('.mark').length : 0,
       issues: entries.length,
       popVisible: !!pop && pop.style.display === 'block',
-      popText: pop ? pop.textContent : ''
+      popText: pop ? pop.textContent : '',
+      selButtonVisible: !!selBtn && selBtn.style.display !== 'none',
+      rewriteVisible: !!rwCard && rwCard.style.display !== 'none',
+      rewriteText: rwCard ? rwCard.textContent : ''
     };
   }
 
-  W.overlay = { render: render, clear: clear, hide: hide, getDebug: getDebug };
+  W.overlay = {
+    render: render,
+    clear: clear,
+    hide: hide,
+    showSelectionAction: showSelectionAction,
+    hideSelectionAction: hideSelectionAction,
+    clearSelection: clearSelection,
+    showRewrite: showRewrite,
+    getDebug: getDebug
+  };
+})(globalThis);
+
+(function (root) {
+  'use strict';
+  var W = root.__wording;
+  var api = null;
+  var started = false;
+  var timer = null;
+  var current = null;
+  var seq = 0;
+  var controller = null;
+  var listeners = [];
+
+  function on(el, type, fn, capture) {
+    el.addEventListener(type, fn, !!capture);
+    listeners.push([el, type, fn, !!capture]);
+  }
+
+  function cfg() { return api.getConfig(); }
+
+  function selectionContext() {
+    var c = cfg();
+    if (!c.enabled || !c.selectionAction) return null;
+    var active = document.activeElement;
+    var field = W.fields.resolveField(active);
+    if (field && !W.fields.isDisabledField(field)) {
+      var sel = W.fields.getFieldSelection(field);
+      if (sel && sel.text) {
+        var lead = sel.text.length - sel.text.replace(/^\s+/, '').length;
+        var trail = sel.text.length - sel.text.replace(/\s+$/, '').length;
+        var text = sel.text.trim();
+        if (text.length >= c.selectionMinChars) {
+          return {
+            kind: 'field',
+            field: field,
+            start: sel.start + lead,
+            end: sel.end - trail,
+            text: text,
+            rect: sel.rect
+          };
+        }
+      }
+    }
+    var selObj = window.getSelection();
+    if (selObj && selObj.rangeCount && !selObj.isCollapsed) {
+      var pageText = String(selObj.toString() || '').trim();
+      if (pageText.length >= c.selectionMinChars) {
+        var range = selObj.getRangeAt(0);
+        var common = range.commonAncestorContainer;
+        var el = common.nodeType === 1 ? common : common.parentElement;
+        if (el && el.closest && el.closest('#wording-assistant-host, #wording-settings-host')) return null;
+        var rect = range.getBoundingClientRect();
+        if (rect && (rect.width > 0 || rect.height > 0)) {
+          return {
+            kind: 'page',
+            range: range.cloneRange(),
+            text: pageText,
+            rect: rect
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function cancelRequest() {
+    if (controller) {
+      try { controller.abort(); } catch (e) {}
+      controller = null;
+    }
+    seq++;
+  }
+
+  function refresh() {
+    if (!started || !api) return;
+    var ctx = selectionContext();
+    if (!ctx) {
+      current = null;
+      W.overlay.hideSelectionAction();
+      return;
+    }
+    if (current && current.kind === ctx.kind && current.text === ctx.text &&
+        current.start === ctx.start && current.end === ctx.end) return;
+    current = ctx;
+    var c = cfg();
+    W.overlay.showSelectionAction(ctx.field || null, ctx.rect, function () {
+      openRewrite(ctx);
+    }, c.shadowMode);
+  }
+
+  function scheduleRefresh() {
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 90);
+  }
+
+  function showError(ctx, message) {
+    var c = cfg();
+    W.overlay.showRewrite(ctx.field || null, ctx.rect, {
+      status: 'error',
+      original: ctx.text,
+      error: message,
+      shadowMode: c.shadowMode,
+      onDismiss: function () {
+        current = null;
+        W.overlay.clearSelection();
+      }
+    });
+  }
+
+  async function openRewrite(ctx) {
+    var c = cfg();
+    if (!c.enabled) return;
+    cancelRequest();
+    var mySeq = ++seq;
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    controller = ctrl;
+    W.overlay.showRewrite(ctx.field || null, ctx.rect, {
+      status: 'loading',
+      original: ctx.text,
+      shadowMode: c.shadowMode,
+      onDismiss: function () {
+        if (ctrl) {
+          try { ctrl.abort(); } catch (e) {}
+        }
+        cancelRequest();
+        current = null;
+        W.overlay.clearSelection();
+      }
+    });
+    try {
+      var result = await api.rewrite(ctx.text, ctrl ? ctrl.signal : undefined);
+      if (mySeq !== seq) return;
+      var canApply = ctx.kind === 'field';
+      W.overlay.showRewrite(ctx.field || null, ctx.rect, {
+        status: 'ready',
+        original: ctx.text,
+        result: result,
+        canApply: canApply,
+        shadowMode: c.shadowMode,
+        onApply: function () {
+          if (!canApply) return;
+          if (ctx.field && ctx.field.isConnected) {
+            var now = ctx.field.isContentEditable ? ctx.field.textContent : ctx.field.value;
+            if (now.slice(ctx.start, ctx.end) === ctx.text &&
+                W.fields.applySuggestion(ctx.field, {
+                  start: ctx.start, end: ctx.end, suggestion: result
+                })) {
+              current = null;
+              W.overlay.clearSelection();
+              return;
+            }
+          }
+          showError(ctx, 'The selected text changed; select it again.');
+        },
+        onCopy: function (text) {
+          var value = text || result;
+          var done = function () {
+            current = null;
+            W.overlay.clearSelection();
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(value).then(done).catch(done);
+          } else {
+            done();
+          }
+        },
+        onDismiss: function () {
+          current = null;
+          W.overlay.clearSelection();
+        }
+      });
+    } catch (err) {
+      if (mySeq !== seq) return;
+      if (err && err.name === 'AbortError') return;
+      showError(ctx, String((err && err.message) || err));
+    }
+  }
+
+  function attach(apiInstance) {
+    api = apiInstance;
+    if (started) return;
+    started = true;
+    on(document, 'mouseup', scheduleRefresh, true);
+    on(document, 'keyup', scheduleRefresh, true);
+    on(document, 'selectionchange', scheduleRefresh, true);
+    on(document, 'pointerdown', function (e) {
+      var host = document.getElementById('wording-assistant-host');
+      if (host && e.target === host) return;
+      W.overlay.clearSelection();
+    }, true);
+  }
+
+  function detach() {
+    started = false;
+    clearTimeout(timer);
+    timer = null;
+    cancelRequest();
+    listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); });
+    listeners = [];
+    current = null;
+    W.overlay.clearSelection();
+  }
+
+  W.selection = { attach: attach, detach: detach, refresh: refresh };
 })(globalThis);
 
 (function (root) {
@@ -953,11 +1465,12 @@
     }, true);
 
     on(document, 'pointerdown', function (e) {
-      if (!activeField) return;
-      if (e.target === activeField || (e.composedPath && e.composedPath().indexOf(activeField) !== -1)) return;
       var host = document.getElementById('wording-assistant-host');
-      if (e.target === host) return;
+      if (host && e.target === host) return;
+      if (activeField && (e.target === activeField ||
+          (e.composedPath && e.composedPath().indexOf(activeField) !== -1))) return;
       overlay.hide(true);
+      overlay.clearSelection();
     }, true);
   }
 
@@ -992,12 +1505,14 @@
       if (!started) {
         started = true;
         bind();
+        if (W.selection && W.selection.attach) W.selection.attach(api);
       }
       if (activeField) schedule(activeField, 100);
       return api;
     },
     stop: function () {
       started = false;
+      if (W.selection && W.selection.detach) W.selection.detach();
       listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); });
       listeners = [];
       overlay.clear();
@@ -1012,6 +1527,9 @@
       st.dismissed = new Set();
       st.lastText = null;
       runCheck(f);
+    },
+    rewrite: function (text, signal) {
+      return W.model.rewriteText(String(text || '').slice(0, cfg.maxTextChars), cfg, transport, signal);
     },
     openSettings: function (onSave) {
       if (W.settings && W.settings.open) {

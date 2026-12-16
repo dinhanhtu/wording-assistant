@@ -12,7 +12,7 @@ const out = (p, content) => {
 };
 
 const VERSION = '0.1.0';
-const coreFiles = ['config.js', 'prompt.js', 'model.js', 'fields.js', 'overlay.js', 'assistant.js', 'settings.js'];
+const coreFiles = ['config.js', 'prompt.js', 'model.js', 'fields.js', 'overlay.js', 'selection.js', 'assistant.js', 'settings.js'];
 const coreBundle = coreFiles.map((f) => src(`core/${f}`)).join('\n');
 const bootstrap = src('standalone/bootstrap.js');
 

@@ -230,11 +230,86 @@
     return true;
   }
 
+  function unionRects(rects) {
+    if (!rects.length) return null;
+    var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    rects.forEach(function (r) {
+      left = Math.min(left, r.left);
+      top = Math.min(top, r.top);
+      right = Math.max(right, r.right);
+      bottom = Math.max(bottom, r.bottom);
+    });
+    return { left: left, top: top, right: right, bottom: bottom, width: right - left, height: bottom - top };
+  }
+
+  function domOffset(field, node, offset) {
+    var walked = 0;
+    var found = -1;
+    function visit(el) {
+      if (found !== -1) return true;
+      if (el === node && el.nodeType === 3) {
+        found = walked + Math.min(offset, el.nodeValue.length);
+        return true;
+      }
+      if (el.nodeType === 3) {
+        walked += el.nodeValue.length;
+        return false;
+      }
+      if (el.nodeType === 1) {
+        for (var i = 0; i < el.childNodes.length; i++) {
+          if (el === node && i === offset) {
+            found = walked;
+            return true;
+          }
+          if (visit(el.childNodes[i])) return true;
+        }
+        if (el === node && offset >= el.childNodes.length) {
+          found = walked;
+          return true;
+        }
+      }
+      return false;
+    }
+    visit(field);
+    return found;
+  }
+
+  function getFieldSelection(field) {
+    if (!field) return null;
+    if (!field.isContentEditable) {
+      var start = field.selectionStart;
+      var end = field.selectionEnd;
+      if (start == null || end == null || end <= start) return null;
+      var text = field.value.slice(start, end);
+      if (!text) return null;
+      var measured = measureInput(field, [{ start: start, end: end, original: text }], field.value);
+      var rects = measured.length ? measured[0].rects : [];
+      var rect = unionRects(rects) || field.getBoundingClientRect();
+      return { start: start, end: end, text: text, rect: rect, rects: rects };
+    }
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+    var range = sel.getRangeAt(0);
+    var common = range.commonAncestorContainer;
+    if (common !== field && !field.contains(common)) return null;
+    var s = domOffset(field, range.startContainer, range.startOffset);
+    var e = domOffset(field, range.endContainer, range.endOffset);
+    if (s < 0 || e <= s) return null;
+    var selectedText = (field.textContent || '').slice(s, e);
+    if (!selectedText) return null;
+    var domRectsList = domRects(range);
+    var b = range.getBoundingClientRect();
+    var r = (b.width > 0 || b.height > 0) ? { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height } : unionRects(domRectsList);
+    if (!r) return null;
+    return { start: s, end: e, text: selectedText, rect: r, rects: domRectsList };
+  }
+
   W.fields = {
     resolveField: resolveField,
     isDisabledField: isDisabledField,
     getText: getText,
     measureIssueRects: measureIssueRects,
-    applySuggestion: applySuggestion
+    applySuggestion: applySuggestion,
+    getFieldSelection: getFieldSelection
   };
 })(globalThis);

@@ -205,11 +205,12 @@
     }, true);
 
     on(document, 'pointerdown', function (e) {
-      if (!activeField) return;
-      if (e.target === activeField || (e.composedPath && e.composedPath().indexOf(activeField) !== -1)) return;
       var host = document.getElementById('wording-assistant-host');
-      if (e.target === host) return;
+      if (host && e.target === host) return;
+      if (activeField && (e.target === activeField ||
+          (e.composedPath && e.composedPath().indexOf(activeField) !== -1))) return;
       overlay.hide(true);
+      overlay.clearSelection();
     }, true);
   }
 
@@ -244,12 +245,14 @@
       if (!started) {
         started = true;
         bind();
+        if (W.selection && W.selection.attach) W.selection.attach(api);
       }
       if (activeField) schedule(activeField, 100);
       return api;
     },
     stop: function () {
       started = false;
+      if (W.selection && W.selection.detach) W.selection.detach();
       listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); });
       listeners = [];
       overlay.clear();
@@ -264,6 +267,9 @@
       st.dismissed = new Set();
       st.lastText = null;
       runCheck(f);
+    },
+    rewrite: function (text, signal) {
+      return W.model.rewriteText(String(text || '').slice(0, cfg.maxTextChars), cfg, transport, signal);
     },
     openSettings: function (onSave) {
       if (W.settings && W.settings.open) {
