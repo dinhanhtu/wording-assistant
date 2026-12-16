@@ -9,7 +9,7 @@ preset is `qwen3.6-flash` but any OpenAI-compatible chat model works.
 
 | Target | Artifact | Install |
 |---|---|---|
-| Zen Browser (Firefox) | `dist/firefox/` (MV2) | `about:debugging` -> This Firefox -> Load Temporary Add-on -> `dist/firefox/manifest.json`, or zip and load as an unsigned add-on in your Zen profile |
+| Zen Browser (Firefox) | `dist/firefox/` (MV2), `dist/wording-firefox.xpi` | `about:debugging` -> This Firefox -> Load Temporary Add-on -> `dist/firefox/manifest.json` (temporary), or copy `dist/wording-firefox.xpi` to `<zen-profile>/extensions/wording-assistant@local.xpi` with `xpinstall.signatures.required=false` and `extensions.autoDisableScopes=0` prefs, then restart Zen (persistent) |
 | Chrome / Chromium / Electron Chromium | `dist/chromium/` (MV3) | `chrome://extensions` -> Developer mode -> Load unpacked -> `dist/chromium/` |
 | Min browser | `dist/wording.user.js` | Copy to Min's userscripts directory (`~/.config/Min/userscripts/`), then restart or reload Min |
 | Tampermonkey / Violentmonkey | `dist/wording.user.js` | Install as a userscript |

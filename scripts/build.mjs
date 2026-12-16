@@ -113,8 +113,79 @@ function buildExtension(target, manifestName) {
   writeIcons(target);
 }
 
+
+function writeZip(outFile, dir) {
+  const entries = [];
+  const walk = (cur, rel) => {
+    for (const name of fs.readdirSync(cur).sort()) {
+      const full = path.join(cur, name);
+      const r = rel ? rel + '/' + name : name;
+      if (fs.statSync(full).isDirectory()) walk(full, r);
+      else entries.push({ name: r, data: fs.readFileSync(full) });
+    }
+  };
+  walk(dir, '');
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const e of entries) {
+    const nameBuf = Buffer.from(e.name, 'utf8');
+    const comp = zlib.deflateRawSync(e.data);
+    const crc = crc32(e.data);
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(comp.length, 18);
+    local.writeUInt32LE(e.data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    nameBuf.copy(local, 30);
+    chunks.push(local, comp);
+    const cd = Buffer.alloc(46 + nameBuf.length);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(0, 8);
+    cd.writeUInt16LE(8, 10);
+    cd.writeUInt16LE(0, 12);
+    cd.writeUInt16LE(0, 14);
+    cd.writeUInt32LE(crc, 16);
+    cd.writeUInt32LE(comp.length, 20);
+    cd.writeUInt32LE(e.data.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    cd.writeUInt16LE(0, 30);
+    cd.writeUInt16LE(0, 32);
+    cd.writeUInt16LE(0, 34);
+    cd.writeUInt16LE(0, 36);
+    cd.writeUInt32LE(0, 38);
+    cd.writeUInt32LE(offset, 42);
+    nameBuf.copy(cd, 46);
+    central.push(cd);
+    offset += local.length + comp.length;
+  }
+  const centralBuf = Buffer.concat(central);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+  const target = path.join(root, outFile);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, Buffer.concat([...chunks, centralBuf, eocd]));
+}
+
 buildExtension('chromium', 'manifest.chromium.json');
 buildExtension('firefox', 'manifest.firefox.json');
+writeZip('dist/wording-firefox.xpi', path.join(root, 'dist/firefox'));
 
 out('wording.core.js', coreBundle);
 out('wording.js', coreBundle + '\n' + bootstrap);
@@ -134,4 +205,4 @@ out('wording.user.js', [
   bootstrap
 ].join('\n'));
 
-console.log('Built dist/chromium, dist/firefox, dist/wording.user.js, dist/wording.js, dist/wording.core.js');
+console.log('Built dist/chromium, dist/firefox, dist/wording-firefox.xpi, dist/wording.user.js, dist/wording.js, dist/wording.core.js');
