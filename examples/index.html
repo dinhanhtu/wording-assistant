@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wording Assistant test page</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { max-width: 720px; margin: 32px auto; padding: 0 16px; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    h1 { font-size: 20px; }
+    h2 { font-size: 15px; margin-top: 24px; }
+    textarea, input, [contenteditable] {
+      width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #888;
+      border-radius: 6px; font: inherit; background: transparent; color: inherit;
+    }
+    textarea { min-height: 90px; }
+    [contenteditable] { min-height: 70px; }
+    .hint { font-size: 12px; opacity: .7; margin: 4px 0 0; }
+    button { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid #888; background: transparent; color: inherit; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Wording Assistant test page</h1>
+  <p>Try each field below after enabling the extension.</p>
+
+  <h2>1. Inline wording marks</h2>
+  <p class="hint">Type a sentence with mistakes, e.g. <code>I has teh very good idea</code>. Wait for wavy marks, hover/click a mark, then click <b>Apply</b>.</p>
+  <textarea id="ta" placeholder="Type here..."></textarea>
+  <p><button id="fill-ta" type="button">Fill typo sentence</button></p>
+
+  <h2>2. Selection wording</h2>
+  <p class="hint">Type or fill a sentence, select the sentence or paragraph, click the floating <b>Wording</b> pill, then click <b>Replace</b> in the card.</p>
+  <div id="ce" contenteditable="true" data-placeholder="Type here..."></div>
+  <p><button id="fill-ce" type="button">Fill typo paragraph</button></p>
+
+  <h2>3. Single-line input</h2>
+  <input id="inp" type="text" placeholder="Type here...">
+
+  <script>
+    document.getElementById('fill-ta').addEventListener('click', function () {
+      const el = document.getElementById('ta');
+      el.focus();
+      el.value = 'I has teh very good idea for this project.';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    document.getElementById('fill-ce').addEventListener('click', function () {
+      const el = document.getElementById('ce');
+      el.focus();
+      el.textContent = 'This sentence are not good and it need rewording.';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  </script>
+</body>
+</html>

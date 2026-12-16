@@ -197,31 +197,56 @@
 
   function applySuggestion(field, issue) {
     if (!field || !issue) return false;
+    var doc = field.ownerDocument || document;
+    var sel = window.getSelection();
     if (field.isContentEditable) {
       var range = rangeFromOffsets(field, issue.start, issue.end);
       if (!range) return false;
+      var before = field.textContent || '';
+      var expected = before.slice(0, issue.start) + issue.suggestion + before.slice(issue.end);
       field.focus();
-      range.deleteContents();
-      var node = document.createTextNode(issue.suggestion);
-      range.insertNode(node);
-      try {
-        var sel = window.getSelection();
-        var caret = document.createRange();
-        caret.setStartAfter(node);
-        caret.collapse(true);
+      var usedExec = false;
+      if (sel) {
         sel.removeAllRanges();
-        sel.addRange(caret);
-      } catch (e) {}
+        sel.addRange(range);
+        try { usedExec = doc.execCommand('insertText', false, issue.suggestion); } catch (e) { usedExec = false; }
+      }
+      if (!usedExec || (field.textContent || '') !== expected) {
+        var r2 = rangeFromOffsets(field, issue.start, issue.end);
+        if (!r2) return false;
+        r2.deleteContents();
+        var node = doc.createTextNode(issue.suggestion);
+        r2.insertNode(node);
+        try {
+          var caret = doc.createRange();
+          caret.setStartAfter(node);
+          caret.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(caret);
+        } catch (e) {}
+      }
       dispatchInput(field, issue.suggestion);
       return true;
     }
     var value = field.value || '';
     var next = value.slice(0, issue.start) + issue.suggestion + value.slice(issue.end);
-    var proto = field.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    var desc = Object.getOwnPropertyDescriptor(proto, 'value');
     field.focus();
-    if (desc && desc.set) desc.set.call(field, next);
-    else field.value = next;
+    var usedExecInput = false;
+    try {
+      field.setSelectionRange(issue.start, issue.end);
+      usedExecInput = doc.execCommand('insertText', false, issue.suggestion);
+    } catch (e) { usedExecInput = false; }
+    if (!usedExecInput || field.value !== next) {
+      var proto = field.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      try {
+        if (desc && desc.set) desc.set.call(field, next);
+        else field.value = next;
+      } catch (e) {
+        field.value = next;
+      }
+      if (field.value !== next) field.value = next;
+    }
     try {
       var pos = issue.start + issue.suggestion.length;
       field.setSelectionRange(pos, pos);
