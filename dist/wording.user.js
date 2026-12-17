@@ -2413,6 +2413,7 @@
         return !st.dismissed.has(W.prompt.issueSignature(issue));
       });
       st.checked = true;
+      reportStatus(null);
       if (isActive(field)) renderField(field);
     } catch (err) {
       if (mySeq !== st.seq) return;
@@ -2420,7 +2421,13 @@
       st.lastError = String((err && err.message) || err);
       st.checked = false;
       try { console.warn('[WordingAssistant]', st.lastError); } catch (e) {}
+      reportStatus(st.lastError);
     }
+  }
+
+  // A failed check leaves no marks, so without this a phone that cannot reach its helper looks the same as clean text.
+  function reportStatus(error) {
+    if (typeof api.onCheckStatus === 'function') api.onCheckStatus(error);
   }
 
   function renderField(field) {
@@ -2904,7 +2911,7 @@
       '.badge{position:fixed;right:14px;bottom:14px;width:30px;height:30px;border-radius:50%;' +
       'border:1px solid rgba(0,0,0,.2);background:#2f6fed;color:#fff;font:700 14px/1 system-ui,sans-serif;' +
       'cursor:pointer;opacity:.55;z-index:2147483645;box-shadow:0 2px 8px rgba(0,0,0,.2);pointer-events:auto}' +
-      '.badge:hover{opacity:1}';
+      '.badge:hover{opacity:1}.badge.err{background:#d93025;opacity:1}';
     bShadow.appendChild(st);
     var btn = document.createElement('button');
     btn.className = 'badge';
@@ -2916,9 +2923,19 @@
     });
     bShadow.appendChild(btn);
     (document.body || document.documentElement).appendChild(bHost);
+    badgeBtn = btn;
   }
 
-  W.settings = { open: open, close: close, mountBadge: mountBadge };
+  var badgeBtn = null;
+  // The badge is the only always-visible control, so it carries the last check's failure.
+  function setBadgeError(message) {
+    if (!badgeBtn) return;
+    badgeBtn.classList.toggle('err', !!message);
+    badgeBtn.textContent = message ? '!' : 'W';
+    badgeBtn.title = message ? 'Wording check failed: ' + message : 'Wording Assistant settings';
+  }
+
+  W.settings = { open: open, close: close, mountBadge: mountBadge, setBadgeError: setBadgeError };
 })(globalThis);
 
 (function (root) {
@@ -2978,6 +2995,8 @@
   WA.setStyleProvider(function () { return W.style.summary(loadStyle(), WA.getConfig()); });
   // A projects pick made in the Reply card must survive a reload.
   WA.onProjectsChange = function () { persist(WA.getConfig()); };
+
+  WA.onCheckStatus = function (error) { W.settings.setBadgeError(error); };
 
   WA.start(cfg);
 

@@ -90,6 +90,7 @@
         return !st.dismissed.has(W.prompt.issueSignature(issue));
       });
       st.checked = true;
+      reportStatus(null);
       if (isActive(field)) renderField(field);
     } catch (err) {
       if (mySeq !== st.seq) return;
@@ -97,7 +98,13 @@
       st.lastError = String((err && err.message) || err);
       st.checked = false;
       try { console.warn('[WordingAssistant]', st.lastError); } catch (e) {}
+      reportStatus(st.lastError);
     }
+  }
+
+  // A failed check leaves no marks, so without this a phone that cannot reach its helper looks the same as clean text.
+  function reportStatus(error) {
+    if (typeof api.onCheckStatus === 'function') api.onCheckStatus(error);
   }
 
   function renderField(field) {

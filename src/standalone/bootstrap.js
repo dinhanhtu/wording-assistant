@@ -56,6 +56,8 @@
   // A projects pick made in the Reply card must survive a reload.
   WA.onProjectsChange = function () { persist(WA.getConfig()); };
 
+  WA.onCheckStatus = function (error) { W.settings.setBadgeError(error); };
+
   WA.start(cfg);
 
   if (cfg.showSettingsButton && WA.openSettings && root.__wording && root.__wording.settings) {
