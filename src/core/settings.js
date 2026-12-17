@@ -53,6 +53,16 @@
     shadow.appendChild(st);
   }
 
+  function checkbox(label, checked) {
+    var input = el('input');
+    input.type = 'checkbox';
+    input.checked = !!checked;
+    var wrap = el('label', 'check');
+    wrap.appendChild(input);
+    wrap.appendChild(document.createTextNode(' ' + label));
+    return { wrap: wrap, input: input };
+  }
+
   function buildPanel(cfg) {
     panel = el('div', 'backdrop');
     var card = el('div', 'card');
@@ -114,6 +124,27 @@
     debounce.value = String(cfg.debounceMs);
     card.appendChild(field('Debounce (ms)', debounce));
 
+    var replyEnabled = checkbox('Show a Reply button on selected text', cfg.replyEnabled);
+    card.appendChild(replyEnabled.wrap);
+    var helperUrl = el('input');
+    helperUrl.type = 'url';
+    helperUrl.value = cfg.replyHelperUrl;
+    card.appendChild(field('Reply helper URL', helperUrl, 'Local helper that retrieves project context (default http://127.0.0.1:9322)'));
+    var helperToken = el('input');
+    helperToken.type = 'password';
+    helperToken.value = cfg.replyHelperToken;
+    helperToken.autocomplete = 'off';
+    card.appendChild(field('Reply helper token', helperToken));
+    var learn = checkbox('Learn my writing style for replies (stored only in this browser)', cfg.learnStyle);
+    card.appendChild(learn.wrap);
+    var clear = el('button', null, 'Clear style data');
+    clear.type = 'button';
+    clear.addEventListener('click', function () {
+      try { root.localStorage.removeItem('wording:style'); } catch (e) {}
+      clear.textContent = 'Style data cleared';
+    });
+    card.appendChild(clear);
+
     var acts = el('div', 'acts');
     var cancel = el('button', null, 'Cancel');
     var save = el('button', 'primary', 'Save');
@@ -127,6 +158,20 @@
     save.addEventListener('click', function () {
       var next = W.config.normalizeConfig({
         enabled: enabled.checked,
+        replyEnabled: replyEnabled.input.checked,
+        replyHelperUrl: helperUrl.value,
+        replyHelperToken: helperToken.value,
+        learnStyle: learn.input.checked,
+        // Reply options this panel does not show must survive a save.
+        replyHelperMode: cfg.replyHelperMode,
+        replyTone: cfg.replyTone,
+        replyLength: cfg.replyLength,
+        projectIds: cfg.projectIds,
+        sources: cfg.sources,
+        autoProjects: cfg.autoProjects,
+        groundedOnly: cfg.groundedOnly,
+        maxSnippets: cfg.maxSnippets,
+        maxContextChars: cfg.maxContextChars,
         model: model.value,
         baseUrl: baseUrl.value,
         apiKey: apiKey.value,

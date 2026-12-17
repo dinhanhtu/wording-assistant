@@ -26,6 +26,22 @@
     try { root.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch (e) {}
   }
 
+  // Style stays in this origin's localStorage; only a derived summary is ever
+  // placed in a reply prompt.
+  var STYLE_KEY = 'wording:style';
+  var W = root.__wording;
+  function loadStyle() {
+    try { return JSON.parse(root.localStorage.getItem(STYLE_KEY) || 'null') || W.style.empty(); } catch (e) { return W.style.empty(); }
+  }
+  W.style.setSink(function (text, source) {
+    try {
+      root.localStorage.setItem(STYLE_KEY, JSON.stringify(W.style.update(loadStyle(), text, source, Date.now())));
+    } catch (e) {}
+  });
+  WA.setStyleProvider(function () { return W.style.summary(loadStyle(), WA.getConfig()); });
+  // A projects pick made in the Reply card must survive a reload.
+  WA.onProjectsChange = function () { persist(WA.getConfig()); };
+
   WA.start(cfg);
 
   if (cfg.showSettingsButton && WA.openSettings && root.__wording && root.__wording.settings) {

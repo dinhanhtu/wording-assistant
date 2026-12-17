@@ -18,7 +18,28 @@
     selectionAction: true,
     selectionMinChars: 4,
     authMode: 'apiKey',
-    helperUrl: 'http://127.0.0.1:9321'
+    helperUrl: 'http://127.0.0.1:9321',
+    replyEnabled: true,
+    replyTone: 'professional',
+    replyLength: 'medium',
+    replyHelperMode: true,
+    replyHelperUrl: 'http://127.0.0.1:9322',
+    replyHelperToken: '',
+    projectIds: [],
+    sources: {
+      rag: true,
+      tasks: true,
+      behaviors: true,
+      learnings: true,
+      features: true,
+      architecture: false,
+      memory: true
+    },
+    groundedOnly: false,
+    maxSnippets: 8,
+    maxContextChars: 6000,
+    autoProjects: true,
+    learnStyle: true
   };
 
   var PRESETS = [
@@ -38,11 +59,27 @@
 
   var TONES = ['neutral', 'professional', 'simple', 'casual', 'formal', 'meeting', 'concise', 'friendly', 'academic'];
   var REWRITE_TONES = ['professional', 'simple', 'casual', 'formal', 'meeting'];
+  var REPLY_TONES = ['professional', 'friendly', 'direct', 'formal', 'concise', 'empathetic', 'casual'];
+  var LENGTHS = ['short', 'medium', 'detailed'];
+  var REFINES = ['shorter', 'warmer', 'more-technical', 'ask-clarifying', 'bullets', 'more-formal'];
+  var SOURCE_KEYS = ['rag', 'tasks', 'behaviors', 'learnings', 'features', 'architecture', 'memory'];
+
+  function normalizeSources(input) {
+    var out = {};
+    SOURCE_KEYS.forEach(function (k) {
+      out[k] = DEFAULTS.sources[k];
+      if (input && typeof input === 'object' && input[k] !== undefined && input[k] !== null) {
+        out[k] = !!input[k];
+      }
+    });
+    return out;
+  }
 
   function normalizeConfig(input) {
     var cfg = Object.assign({}, DEFAULTS);
     if (input && typeof input === 'object') {
       Object.keys(DEFAULTS).forEach(function (k) {
+        if (k === 'sources') return;
         if (input[k] !== undefined && input[k] !== null) cfg[k] = input[k];
       });
     }
@@ -62,6 +99,22 @@
     cfg.selectionMinChars = Math.max(1, Number(cfg.selectionMinChars) || DEFAULTS.selectionMinChars);
     cfg.authMode = cfg.authMode === 'ompGateway' ? 'ompGateway' : 'apiKey';
     cfg.helperUrl = String(cfg.helperUrl || DEFAULTS.helperUrl).trim().replace(/\/+$/, '');
+    cfg.replyEnabled = cfg.replyEnabled !== false;
+    cfg.replyTone = REPLY_TONES.indexOf(cfg.replyTone) !== -1 ? cfg.replyTone : DEFAULTS.replyTone;
+    cfg.replyLength = LENGTHS.indexOf(cfg.replyLength) !== -1 ? cfg.replyLength : DEFAULTS.replyLength;
+    cfg.replyHelperMode = !!cfg.replyHelperMode;
+    cfg.replyHelperUrl = String(cfg.replyHelperUrl || DEFAULTS.replyHelperUrl).trim().replace(/\/+$/, '');
+    cfg.replyHelperToken = String(cfg.replyHelperToken || '');
+    cfg.projectIds = Array.isArray(cfg.projectIds)
+      ? cfg.projectIds.map(function (p) { return String(p || '').trim(); })
+        .filter(Boolean).filter(function (p, i, a) { return a.indexOf(p) === i; }).slice(0, 20)
+      : [];
+    cfg.sources = normalizeSources(input && input.sources);
+    cfg.groundedOnly = !!cfg.groundedOnly;
+    cfg.maxSnippets = Math.min(20, Math.max(1, Number(cfg.maxSnippets) || DEFAULTS.maxSnippets));
+    cfg.maxContextChars = Math.min(20000, Math.max(1000, Number(cfg.maxContextChars) || DEFAULTS.maxContextChars));
+    cfg.autoProjects = cfg.autoProjects !== false;
+    cfg.learnStyle = cfg.learnStyle !== false;
     return cfg;
   }
 
@@ -78,6 +131,11 @@
     PRESETS: PRESETS,
     TONES: TONES,
     REWRITE_TONES: REWRITE_TONES,
+    REPLY_TONES: REPLY_TONES,
+    LENGTHS: LENGTHS,
+    REFINES: REFINES,
+    SOURCE_KEYS: SOURCE_KEYS,
+    normalizeSources: normalizeSources,
     normalizeConfig: normalizeConfig,
     chatUrl: chatUrl
   };

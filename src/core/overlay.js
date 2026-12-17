@@ -13,6 +13,9 @@
   var selBtn = null;
   var rwCard = null;
   var selHandler = null;
+  var replyBtn = null;
+  var replyHandler = null;
+  var clearHooks = [];
   var rwState = null;
 
   function squiggle(hex) {
@@ -54,6 +57,7 @@
         'border:1px solid #2f6fed;background:#2f6fed;color:#fff;' +
         'font:600 12px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer;' +
         'box-shadow:0 2px 8px rgba(0,0,0,.22);z-index:3}',
+      '.replybtn{background:#1f883d;border-color:#1f883d}',
       '.rw{position:fixed;display:none;width:min(380px,calc(100vw - 16px));max-height:min(360px,calc(100vh - 16px));' +
         'overflow:auto;box-sizing:border-box;background:#fff;color:#1f2328;border:1px solid #d0d7de;' +
         'border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 12px;' +
@@ -115,6 +119,18 @@
         if (fn) fn();
       });
       shadow.appendChild(selBtn);
+      replyBtn = document.createElement('button');
+      replyBtn.type = 'button';
+      replyBtn.className = 'selbtn replybtn';
+      replyBtn.textContent = 'Reply';
+      replyBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      replyBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var fn = replyHandler;
+        if (fn) fn();
+      });
+      shadow.appendChild(replyBtn);
       rwCard = document.createElement('div');
       rwCard.className = 'rw';
       rwCard.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -274,26 +290,53 @@
     el.style.visibility = 'visible';
   }
 
-  function showSelectionAction(field, rect, onClick, shadowMode) {
+  function showSelectionAction(field, rect, onClick, shadowMode, onReply) {
     ensureHost(field, shadowMode || 'closed');
     selHandler = onClick || null;
+    replyHandler = onReply || null;
     placeNear(selBtn, rect, true);
+    if (onReply) {
+      placeNear(replyBtn, rect, true);
+      // Sits right of the Wording button; both share the same vertical slot.
+      var left = (parseInt(selBtn.style.left, 10) || 0) + selBtn.offsetWidth + 6;
+      replyBtn.style.left = Math.max(8, Math.min(window.innerWidth - replyBtn.offsetWidth - 8, left)) + 'px';
+      replyBtn.style.top = selBtn.style.top;
+    } else {
+      replyBtn.style.display = 'none';
+    }
   }
 
   function hideSelectionAction() {
     if (selBtn) selBtn.style.display = 'none';
+    if (replyBtn) replyBtn.style.display = 'none';
     selHandler = null;
+    replyHandler = null;
   }
 
   function clearSelection() {
-    if (selBtn) selBtn.style.display = 'none';
+    hideSelectionAction();
     if (rwCard) rwCard.style.display = 'none';
-    selHandler = null;
     rwState = null;
+    clearHooks.forEach(function (fn) { fn(); });
+  }
+
+  function clearRewrite() {
+    if (rwCard) rwCard.style.display = 'none';
+    rwState = null;
+  }
+
+  // Lets the Reply card close itself whenever the selection UI is dismissed.
+  function onClear(fn) { clearHooks.push(fn); }
+
+  // Shadow root and placement for sibling UI (the Reply card).
+  function mount(field, mode) {
+    ensureHost(field, mode || 'closed');
+    return shadow;
   }
 
   function showRewrite(field, rect, state) {
     ensureHost(field, state.shadowMode || 'closed');
+    clearHooks.forEach(function (fn) { fn(); });
     hideSelectionAction();
     rwState = state;
     while (rwCard.firstChild) rwCard.removeChild(rwCard.firstChild);
@@ -379,6 +422,7 @@
       popVisible: !!pop && pop.style.display === 'block',
       popText: pop ? pop.textContent : '',
       selButtonVisible: !!selBtn && selBtn.style.display !== 'none',
+      replyButtonVisible: !!replyBtn && replyBtn.style.display !== 'none',
       rewriteVisible: !!rwCard && rwCard.style.display !== 'none',
       rewriteText: rwCard ? rwCard.textContent : ''
     };
@@ -391,6 +435,10 @@
     showSelectionAction: showSelectionAction,
     hideSelectionAction: hideSelectionAction,
     clearSelection: clearSelection,
+    onClear: onClear,
+    mount: mount,
+    clearRewrite: clearRewrite,
+    placeNear: placeNear,
     showRewrite: showRewrite,
     getDebug: getDebug
   };

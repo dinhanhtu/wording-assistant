@@ -351,7 +351,7 @@ test('selection: selecting a sentence shows Wording, rewrites and replaces in te
     await page.click('#ta');
     await page.keyboard.type('This is teh bad sentence');
     await page.keyboard.press('Control+a');
-    const selBtn = page.locator('#wording-assistant-host .selbtn');
+    const selBtn = page.locator('#wording-assistant-host .selbtn:not(.replybtn)');
     await selBtn.waitFor({ state: 'visible', timeout: 3000 });
     const selected = await page.evaluate(() => {
       const el = document.getElementById('ta');

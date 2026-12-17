@@ -1,5 +1,10 @@
 # Wording Assistant
 
+One project with two features: the inline **wording** checker/rewriter and **Reply**, which drafts
+an answer to selected text from your local project context. Reply learns your own writing style
+from the wording side (see [Reply and writing style](#reply-and-writing-style)); that style data
+never leaves your machine except as a short summary inside a Reply prompt.
+
 Inline wording checker for any editable text on a page. While you type it marks issues with a
 wavy underline, shows a small tip with the suggested replacement and reason, and lets you apply or
 dismiss the fix. Select a sentence or paragraph and click **Wording** to rewrite it with the model
@@ -68,6 +73,37 @@ prompt value if asked, e.g. QwenCloud Token Plan API key), then pick a model fro
 and **Save**. The gateway token is filled into the API key field automatically. Existing omp OAuth
 accounts (Anthropic, alibaba-token-plan) are detected immediately.
 
+## Reply and writing style
+
+Select text on a page (or in a field) and click **Reply**. The card drafts an answer with the
+configured model, grounded in snippets the helper retrieves from your local projects (RAG, tasks,
+behaviors, learnings, features, architecture, memory). Tone and length, source and project
+toggles, per-snippet checkboxes, **Regenerate**, shorter/longer refinements, **Copy** and
+**Replace** (in a field) are on the card. Options: the **Reply** section of the options page, or
+the in-page settings panel for the userscript.
+
+Reply helper (`companion/reply-helper.mjs`, `127.0.0.1:9322`, `X-Reply-Token` header, token in
+`~/.config/reply-assistant/token`; env vars keep their `REPLY_*` names):
+
+```
+cp companion/reply-helper.service ~/.config/systemd/user/   # ExecStart: ~/Develop/wording/companion/reply-helper.mjs
+systemctl --user daemon-reload && systemctl --user enable --now reply-helper.service
+npm run install:min   # writes ~/.config/Min/userscripts/wording-assistant.user.js with the helper token
+```
+
+Writing style (local only):
+- Learned from text you type in textareas and rich-text fields (on blur) and from wording
+  suggestions you accept. Never from generated replies, password fields or single-line inputs.
+  Eligible text is 20-2000 characters.
+- Stored as a small profile (counts, traits, up to 16 redacted examples) in `chrome.storage.local`
+  key `wordingStyle`, or `localStorage` key `wording:style` for the userscript/WebView. Never in
+  `storage.sync`, never uploaded; the raw profile is never sent anywhere.
+- A Reply prompt includes it only when **Learn my writing style** is on and at least 3 samples
+  exist: a trait summary plus at most 3 redacted examples, sent to your configured model endpoint
+  (in helper mode via the loopback helper, which does not store it).
+- Turn learning off with the toggle; delete everything with **Clear style data** (options page or
+  settings panel).
+
 ## Model configuration
 
 Defaults (`src/core/config.js`):
@@ -108,10 +144,12 @@ The model must return JSON `{"issues":[{"start","end","original","suggestion","r
 
 ```
 npm run build        # builds dist/ (extension dirs, userscript, webview bundle, icons)
-npm run test:unit    # config, prompt, offset parsing tests
+npm run test:unit    # config, prompt, offset parsing, reply prompt and style tests
+npm run test:helper  # reply helper HTTP + project discovery + parsers
 npm run test:browser # Playwright: marks/tip/apply on textarea/input/contenteditable, WebView
-                     # native bridge + settings, unpacked Chromium extension + options page
-npm test             # build + unit + browser
+                     # native bridge + settings, unpacked Chromium extension + options page,
+                     # Reply card and style learning (standalone + extension)
+npm test             # build + unit + helper + browser
 ```
 
 Playwright uses the system Chromium at `/run/current-system/sw/bin/chromium` and the global
@@ -122,7 +160,8 @@ Playwright install under `~/.npm-packages/lib/node_modules/playwright`.
 - Password fields and `data-wording-ignore` subtrees are never read or sent.
 - Content inside cross-origin iframes is handled by the extension (`all_frames: true`); a plain
   userscript only sees the top frame.
-- Android WebView has no extension API; the injected bundle is the supported path.
+- Android WebView has no extension API; the injected bundle is the supported path. Reply works
+  there through the helper over HTTP (`replyHelperUrl`); the old `ReplyNative` bridge is gone.
 - `qwen3.6-flash` must be served by your configured endpoint. The OAuth gateway serves it as
   `alibaba-token-plan/qwen3.6-flash`; the local LiteLLM gateway on this host exposes `qwen-gw-*`
   aliases (plus `gemini-gw-2-5-flash`). Point `baseUrl`/`model` at any endpoint that serves the

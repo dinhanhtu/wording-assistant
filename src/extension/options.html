@@ -104,6 +104,53 @@
   <label for="debounceMs">Debounce (ms)</label>
   <input type="number" id="debounceMs" min="50" step="50">
 
+  <h2>Reply</h2>
+  <label class="check"><input type="checkbox" id="replyEnabled"> Show a Reply button on selected text (drafts an answer from your local project context)</label>
+  <label class="check"><input type="checkbox" id="replyHelperMode"> Use the local Reply helper (project context + model)</label>
+  <label for="replyHelperUrl">Reply helper URL</label>
+  <input type="url" id="replyHelperUrl" autocomplete="off">
+  <label for="replyHelperToken">Reply helper token</label>
+  <input type="password" id="replyHelperToken" autocomplete="off">
+  <div class="hint">Printed by <code>npm run install:min</code>; stored in <code>~/.config/reply-assistant/token</code>.</div>
+  <div class="row">
+    <div>
+      <label for="replyTone">Reply tone</label>
+      <select id="replyTone"></select>
+    </div>
+    <div>
+      <label for="replyLength">Reply length</label>
+      <select id="replyLength"></select>
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label for="maxSnippets">Max context snippets</label>
+      <input type="number" id="maxSnippets" min="1" max="20">
+    </div>
+    <div>
+      <label for="maxContextChars">Max context characters</label>
+      <input type="number" id="maxContextChars" min="1000" max="20000" step="500">
+    </div>
+  </div>
+  <label class="check"><input type="checkbox" id="autoProjects"> Pick projects automatically from the page</label>
+  <label class="check"><input type="checkbox" id="groundedOnly"> Grounded only (never answer beyond the retrieved context)</label>
+  <label>Context sources</label>
+  <div id="sourceBoxes"></div>
+  <label>Projects</label>
+  <div id="projectBoxes"></div>
+  <div class="actions">
+    <button id="loadProjects" type="button">Load projects</button>
+    <span id="projectStatus"></span>
+  </div>
+
+  <h2>Your writing style</h2>
+  <label class="check"><input type="checkbox" id="learnStyle"> Learn my writing style and use it in replies</label>
+  <div class="hint">Learned from text you finish typing in multi-line fields and from suggestions you accept. Stored only in this browser (local storage, never synced). A short trait summary and up to 3 redacted examples are added to a Reply prompt, which goes to your configured model endpoint. Nothing else leaves the browser.</div>
+  <div class="actions">
+    <button id="clearStyle" type="button">Clear style data</button>
+    <span id="styleStatus"></span>
+  </div>
+
   <div class="actions">
     <button id="save" class="primary" type="button">Save</button>
     <button id="test" type="button">Test model</button>

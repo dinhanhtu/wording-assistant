@@ -46,7 +46,7 @@
         var range = selObj.getRangeAt(0);
         var common = range.commonAncestorContainer;
         var el = common.nodeType === 1 ? common : common.parentElement;
-        if (el && el.closest && el.closest('#wording-assistant-host, #wording-settings-host, #reply-assistant-host, #reply-settings-host')) return null;
+        if (el && el.closest && el.closest('#wording-assistant-host, #wording-settings-host')) return null;
         var rect = range.getBoundingClientRect();
         if (rect && (rect.width > 0 || rect.height > 0)) {
           return {
@@ -83,7 +83,9 @@
     var c = cfg();
     W.overlay.showSelectionAction(ctx.field || null, ctx.rect, function () {
       openRewrite(ctx);
-    }, c.shadowMode);
+    }, c.shadowMode, c.replyEnabled ? function () {
+      W.replyFlow.open(api, ctx);
+    } : null);
   }
 
   function scheduleRefresh() {
@@ -152,6 +154,7 @@
                 W.fields.applySuggestion(ctx.field, {
                   start: ctx.start, end: ctx.end, suggestion: result
                 })) {
+              W.style.observe(result, 'accepted', c);
               current = null;
               W.overlay.clearSelection();
               return;
@@ -208,5 +211,7 @@
     W.overlay.clearSelection();
   }
 
-  W.selection = { attach: attach, detach: detach, refresh: refresh };
+  function reset() { current = null; }
+
+  W.selection = { attach: attach, detach: detach, refresh: refresh, reset: reset };
 })(globalThis);

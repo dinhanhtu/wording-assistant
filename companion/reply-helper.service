@@ -1,0 +1,14 @@
+[Unit]
+Description=Reply Assistant local context helper (Project Hub + ai-hub MCP)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/run/current-system/sw/bin/node %h/Develop/wording/companion/reply-helper.mjs
+Restart=always
+RestartSec=3
+Environment=PATH=%h/.cargo/bin:%h/.bun/bin:/run/current-system/sw/bin:/usr/bin:/bin
+Environment=OLLAMA_HOST=127.0.0.1:11435
+
+[Install]
+WantedBy=default.target

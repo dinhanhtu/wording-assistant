@@ -1,7 +1,9 @@
 (function () {
   'use strict';
   var api = globalThis.browser || globalThis.chrome;
-  var cfgMod = globalThis.__wording.config;
+  var W = globalThis.__wording;
+  var cfgMod = W.config;
+  var STYLE_KEY = 'wordingStyle';
 
   function extractContent(data) {
     if (!data) return null;
@@ -23,8 +25,7 @@
     return cfgMod.normalizeConfig((res && res.wordingConfig) || {});
   }
 
-  async function handle(msg) {
-    if (!msg || (msg.type !== 'wording:complete' && msg.type !== 'wording:test')) return;
+  async function complete(msg) {
     var cfg = await getConfig();
     if (!cfg.enabled && msg.type !== 'wording:test') {
       throw new Error('Wording Assistant is disabled');
@@ -43,6 +44,69 @@
     return content;
   }
 
+  // Style lives only in storage.local (never sync). Writes are serialized so two
+  // fast focusouts cannot overwrite each other's read-modify-write.
+  var styleQueue = Promise.resolve();
+
+  async function getStyle() {
+    var res = await api.storage.local.get(STYLE_KEY);
+    return (res && res[STYLE_KEY]) || W.style.empty();
+  }
+
+  function observeStyle(msg) {
+    styleQueue = styleQueue.then(async function () {
+      var cfg = await getConfig();
+      if (!cfg.enabled || cfg.learnStyle === false) return;
+      var next = W.style.update(await getStyle(), String(msg.text || ''), msg.source, Date.now());
+      var o = {};
+      o[STYLE_KEY] = next;
+      await api.storage.local.set(o);
+    }).catch(function () {});
+    return styleQueue;
+  }
+
+  function clearStyle() {
+    styleQueue = styleQueue.then(function () { return api.storage.local.remove(STYLE_KEY); }).catch(function () {});
+    return styleQueue;
+  }
+
+  async function replyHandle(kind, payload) {
+    var cfg = await getConfig();
+    if (kind === 'generate') {
+      var summary = W.style.summary(await getStyle(), cfg);
+      return W.replyService.generate(payload || {}, cfg, summary);
+    }
+    if (kind === 'projects') return W.replyService.projects(cfg);
+    if (kind === 'health') return W.replyService.health(cfg);
+    if (kind === 'setProjects') {
+      var res = await api.storage.local.get('wordingConfig');
+      var stored = Object.assign({}, (res && res.wordingConfig) || {}, {
+        projectIds: Array.isArray(payload && payload.projectIds) ? payload.projectIds : []
+      });
+      await api.storage.local.set({ wordingConfig: stored });
+      return true;
+    }
+    throw new Error('Unknown reply request: ' + kind);
+  }
+
+  async function handle(msg) {
+    var type = msg.type;
+    if (type === 'wording:complete' || type === 'wording:test') return complete(msg);
+    if (type === 'wording:style-observe') { await observeStyle(msg.payload || {}); return true; }
+    if (type === 'wording:style-clear') { await clearStyle(); return true; }
+    if (type === 'wording:style-get') {
+      await styleQueue;
+      var p = await getStyle();
+      return { samples: p.samples || 0, ready: !!W.style.describe(p) };
+    }
+    return replyHandle(type.slice('reply:'.length), msg.payload);
+  }
+
+  function handles(msg) {
+    return !!msg && typeof msg.type === 'string' &&
+      (msg.type.indexOf('wording:') === 0 || msg.type.indexOf('reply:') === 0);
+  }
+
   api.runtime.onInstalled.addListener(function () {
     api.storage.local.get('wordingConfig').then(function (res) {
       if (!res || !res.wordingConfig) {
@@ -52,9 +116,9 @@
   });
 
   api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
-    if (!msg || (msg.type !== 'wording:complete' && msg.type !== 'wording:test')) return;
-    handle(msg).then(function (content) {
-      sendResponse({ ok: true, content: content });
+    if (!handles(msg)) return;
+    handle(msg).then(function (data) {
+      sendResponse({ ok: true, data: data });
     }).catch(function (err) {
       sendResponse({ ok: false, error: String((err && err.message) || err) });
     });

@@ -7,6 +7,7 @@
   var started = false;
   var activeField = null;
   var states = new WeakMap();
+  var learned = new WeakMap();
   var seq = 0;
   var rafPending = false;
   var listeners = [];
@@ -109,6 +110,7 @@
       onApply: function (issue) {
         var ok = W.fields.applySuggestion(field, issue);
         if (!ok) return;
+        W.style.observe(W.fields.getText(field), 'accepted', cfg);
         var after = stateFor(field);
         if (after.lastText === W.fields.getText(field)) {
           after.issues = [];
@@ -150,6 +152,15 @@
     });
   }
 
+  // Prose only: single-line inputs (search, email, url) are not writing samples.
+  function learnFrom(field) {
+    if (!cfg.enabled || !(field.tagName === 'TEXTAREA' || field.isContentEditable)) return;
+    var text = W.fields.getText(field);
+    if (learned.get(field) === text) return;
+    learned.set(field, text);
+    W.style.observe(text, 'typed', cfg);
+  }
+
   function bind() {
     on(document, 'focusin', function (e) {
       var field = W.fields.resolveField(e.target);
@@ -188,6 +199,7 @@
     on(document, 'focusout', function (e) {
       var field = W.fields.resolveField(e.target);
       if (!field || field !== activeField) return;
+      learnFrom(field);
       setTimeout(function () {
         var next = W.fields.resolveField(document.activeElement);
         if (!next) {
@@ -236,7 +248,7 @@
   }
 
   var api = {
-    version: '0.1.0',
+    version: '0.2.0',
     configure: configure,
     getConfig: function () { return Object.assign({}, cfg); },
     setTransport: function (fn) { transport = typeof fn === 'function' ? fn : null; },

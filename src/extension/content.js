@@ -9,11 +9,24 @@
     return Promise.resolve(p).then(function (resp) {
       if (!resp) throw new Error('No response from Wording background');
       if (!resp.ok) throw new Error(resp.error || 'Model request failed');
-      return resp.content;
+      return resp.data;
+    });
+  }
+
+  function send(type, payload) {
+    return Promise.resolve(api.runtime.sendMessage({ type: type, payload: payload })).then(function (resp) {
+      if (!resp) throw new Error('No response from Wording background');
+      if (!resp.ok) throw new Error(resp.error || 'Request failed');
+      return resp.data;
     });
   }
 
   WA.setTransport(sendRequest);
+  WA.setReplyTransport(function (kind, payload) { return send('reply:' + kind, payload); });
+  // Style never leaves the extension except as a derived summary in a reply prompt.
+  globalThis.__wording.style.setSink(function (text, source) {
+    send('wording:style-observe', { text: text, source: source }).catch(function () {});
+  });
 
   function applyStored(res) {
     var stored = (res && res.wordingConfig) || {};

@@ -11,8 +11,17 @@ const out = (p, content) => {
   fs.writeFileSync(f, content);
 };
 
-const VERSION = '0.1.1';
-const coreFiles = ['config.js', 'prompt.js', 'model.js', 'fields.js', 'overlay.js', 'selection.js', 'assistant.js', 'settings.js'];
+const VERSION = '0.2.0';
+// Reply modules load before selection.js (it opens the Reply flow); reply.js extends
+// the assistant so it must come after assistant.js.
+const coreFiles = [
+  'config.js', 'prompt.js', 'model.js', 'style.js', 'reply-prompt.js', 'reply-service.js',
+  'fields.js', 'overlay.js', 'reply-card.js', 'reply-flow.js', 'selection.js',
+  'assistant.js', 'reply.js', 'settings.js'
+];
+// The background worker makes the model and helper calls, so it carries the same
+// modules the page would run itself, minus anything that touches the DOM.
+const backgroundFiles = ['config.js', 'model.js', 'style.js', 'reply-prompt.js', 'reply-service.js'];
 const coreBundle = coreFiles.map((f) => src(`core/${f}`)).join('\n');
 const bootstrap = src('standalone/bootstrap.js');
 
@@ -104,10 +113,11 @@ function buildExtension(target, manifestName) {
   const manifest = JSON.parse(src(`extension/${manifestName}`));
   out(`${target}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');
   out(`${target}/content.js`, coreBundle + '\n' + src('extension/content.js'));
-  out(`${target}/background.js`, src('core/config.js') + '\n' + src('extension/background.js'));
+  out(`${target}/background.js`,
+    backgroundFiles.map((f) => src(`core/${f}`)).join('\n') + '\n' + src('extension/background.js'));
   out(`${target}/config.js`, src('core/config.js'));
   out(`${target}/options.html`, src('extension/options.html'));
-  out(`${target}/options.js`, src('extension/options.js'));
+  out(`${target}/options.js`, src('extension/options-reply.js') + '\n' + src('extension/options.js'));
   out(`${target}/popup.html`, src('extension/popup.html'));
   out(`${target}/popup.js`, src('extension/popup.js'));
   writeIcons(target);
@@ -198,7 +208,7 @@ out('wording.user.js', [
   '// @name         Wording Assistant',
   '// @namespace    https://local/wording',
   '// @version      ' + VERSION,
-  '// @description  Inline wording suggestions with any OpenAI-compatible model',
+  '// @description  Inline wording suggestions and context-aware replies in your own voice',
   '// @match        *://*/*',
   '// @grant        none',
   '// @run-at       document-idle',

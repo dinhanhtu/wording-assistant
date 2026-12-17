@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Wording Assistant",
-  "version": "0.1.1",
-  "description": "Inline wording checks, selection rewording and tone changes with any OpenAI-compatible or OAuth-backed model.",
+  "version": "0.2.0",
+  "description": "Inline wording checks, selection rewording and context-aware replies in your own voice, with any OpenAI-compatible or OAuth-backed model.",
   "permissions": [
     "storage"
   ],

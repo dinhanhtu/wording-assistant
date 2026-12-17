@@ -46,6 +46,7 @@
       $('language').value = cfg.language;
       $('tone').value = cfg.tone;
       $('debounceMs').value = String(cfg.debounceMs);
+      globalThis.__wordingOptionsHooks.load(cfg);
       updateAuthUi();
     });
   }
@@ -64,7 +65,7 @@
         tone: $('tone').value,
         debounceMs: Number($('debounceMs').value),
         showSettingsButton: false
-      });
+      }, globalThis.__wordingOptionsHooks.collect());
       var cfg = cfgMod.normalizeConfig(merged);
       return Promise.resolve(api.storage.local.set({ wordingConfig: cfg })).then(function () {
         return cfg;
@@ -82,7 +83,7 @@
       return Promise.resolve(api.runtime.sendMessage({ type: 'wording:test', messages: messages }));
     }).then(function (resp) {
       if (!resp || !resp.ok) throw new Error((resp && resp.error) || 'No response');
-      setStatus('OK: ' + String(resp.content).slice(0, 60));
+      setStatus('OK: ' + String(resp.data).slice(0, 60));
     }).catch(function (err) {
       setStatus('Failed: ' + String((err && err.message) || err));
     });
