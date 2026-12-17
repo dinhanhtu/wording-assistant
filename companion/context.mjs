@@ -3,6 +3,7 @@ import {
   parseRagOutput, parseBehaviorsOutput, parseLearningsOutput,
   parseTasksOutput, parseFeaturesOutput, parseArchitectureOutput, parseMemoryOutput
 } from './parsers.mjs';
+import { searchDocs } from './docsearch.mjs';
 
 const TASK_ID_RE = /\b[A-Z][A-Z0-9]{1,12}(?:-[A-Z0-9]{1,12}){1,3}\b/g;
 
@@ -38,15 +39,27 @@ export async function retrieveContext(input, allProjects, pool) {
   const maxChars = Math.min(20000, Math.max(1000, Number(input.maxContextChars) || 6000));
   const jobs = [];
 
+  // "Task SIT-96 not found" just means this project does not track that id; the
+  // user needs nothing from an error banner for it.
   const addJob = (provider, parseFn, run) => {
-    jobs.push({ provider, run: async () => parseFn(await run()) });
+    jobs.push({
+      provider,
+      run: async () => {
+        try { return parseFn(await run()); } catch (err) {
+          if (/\bnot found\b/i.test(String((err && err.message) || err))) return [];
+          throw err;
+        }
+      }
+    });
   };
+  const ids = Array.from(new Set((text.match(TASK_ID_RE) || []))).slice(0, 3);
 
   for (const project of projects) {
     const client = pool.project(project);
     if (sources.rag) {
       addJob(`${project.id}:rag`, (t) => parseRagOutput(t, project), () =>
         client.callTool('search_project', { query: queryText || 'project overview', limit: 4 }, 15000));
+      addJob(`${project.id}:docs`, (list) => list, () => searchDocs(project, ids, tokens));
     }
     if (sources.behaviors) {
       addJob(`${project.id}:behaviors`, (t) => parseBehaviorsOutput(t, project), () =>
@@ -57,7 +70,6 @@ export async function retrieveContext(input, allProjects, pool) {
         client.callTool('query_learnings', { limit: 8 }, 12000));
     }
     if (sources.tasks) {
-      const ids = Array.from(new Set((text.match(TASK_ID_RE) || []))).slice(0, 3);
       if (ids.length) {
         for (const id of ids) {
           addJob(`${project.id}:task:${id}`, (t) => {

@@ -136,3 +136,32 @@ test('reply-helper /context retrieves live Project Hub MCP context when em proje
     delete process.env.REPLY_PROJECTS_FILE;
   }
 });
+
+test('retrieveContext finds the doc a ticket id names and hides not-found errors', async () => {
+  const { retrieveContext } = await import('../companion/context.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reply-docs-'));
+  try {
+    fs.mkdirSync(path.join(root, 'docs', 'input'), { recursive: true });
+    const filler = 'Cảm ơn anh, link và tài liệu\n'.repeat(3);
+    fs.writeFileSync(path.join(root, 'docs', 'ARCH.md'),
+      `# AI Module Architecture --- SIT-96\n\n${filler}\n## 4. Libraries and tech stack\n\nMediaPipe pose, Gemini VLM for rubric scoring.\n`);
+    for (let i = 0; i < 5; i++) {
+      fs.writeFileSync(path.join(root, 'docs', 'input', `n${i}.md`), `# Note ${i}\n\n${filler}\nunrelated planning text\n`);
+    }
+    const project = { id: 'demo', name: 'demo', path: root };
+    const notFound = async () => { throw new Error("Task with ID 'SIT-96' not found."); };
+    const pool = { project: () => ({ callTool: notFound }), aiHub: () => ({ callTool: notFound }) };
+    const out = await retrieveContext({
+      text: 'Cảm ơn anh đã gửi link. Em xem lại SIT-96 về libraries hay VLMs nhé',
+      projectIds: ['demo'],
+      sources: { rag: true, tasks: true }
+    }, [project], pool);
+    const hit = out.snippets.find((s) => s.path === path.join('docs', 'ARCH.md'));
+    assert.ok(hit, 'ARCH.md surfaced by its ticket id');
+    assert.match(hit.text, /Gemini VLM/);
+    assert.equal(out.snippets.some((s) => /n\d\.md/.test(s.path)), false, 'common words alone do not match');
+    assert.deepEqual(out.errors.filter((e) => /not found/i.test(e.error)), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
