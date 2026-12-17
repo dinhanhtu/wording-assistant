@@ -27,13 +27,13 @@ function modelSettings(payload) {
   return { baseUrl, model, apiKey };
 }
 
-async function callModel(cfg, messages) {
+async function callModel(cfg, messages, temperature = 0.25) {
   const headers = { 'Content-Type': 'application/json' };
   if (cfg.apiKey) headers.Authorization = 'Bearer ' + cfg.apiKey;
   const res = await fetch(R.config.chatUrl(cfg.baseUrl), {
     method: 'POST',
     headers,
-    body: JSON.stringify({ model: cfg.model, messages, temperature: 0.25 })
+    body: JSON.stringify({ model: cfg.model, messages, temperature })
   });
   const text = await res.text();
   if (!res.ok) throw new Error('Model request failed (' + res.status + '): ' + text.slice(0, 200));
@@ -43,6 +43,21 @@ async function callModel(cfg, messages) {
   const content = choice && choice.message ? choice.message.content : (choice && choice.text);
   if (typeof content !== 'string') throw new Error('Model response is missing message content');
   return content;
+}
+
+const MAX_COMPLETE_MESSAGES = 20;
+const MAX_COMPLETE_CHARS = 60000;
+
+// Wording checks and rewrites from a device that cannot reach the model itself (the phone). Only the messages
+// come from the caller: the endpoint, key and model stay the helper's, so a token holder cannot aim it elsewhere.
+export async function handleComplete(payload) {
+  const messages = payload && payload.messages;
+  const valid = Array.isArray(messages) && messages.length > 0 && messages.length <= MAX_COMPLETE_MESSAGES &&
+    messages.every((m) => m && ['system', 'user', 'assistant'].includes(m.role) && typeof m.content === 'string');
+  if (!valid) throw new Error('messages must be a short list of {role, content} strings');
+  if (messages.reduce((n, m) => n + m.content.length, 0) > MAX_COMPLETE_CHARS) throw new Error('messages too long');
+  const content = await callModel(modelSettings({}), messages.map((m) => ({ role: m.role, content: m.content })), 0.2);
+  return { content };
 }
 
 export async function handleGenerate(payload, allProjects, pool) {

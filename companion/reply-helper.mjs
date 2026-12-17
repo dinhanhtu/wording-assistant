@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { discoverProjects, resolveSelectedProjects } from './projects.mjs';
 import { McpPool } from './mcp-client.mjs';
 import { retrieveContext } from './context.mjs';
-import { handleGenerate } from './generate.mjs';
+import { handleComplete, handleGenerate } from './generate.mjs';
 import { proxyOAuth } from './oauth-proxy.mjs';
 
 const HOST = process.env.REPLY_HELPER_HOST || '127.0.0.1';
@@ -65,7 +65,10 @@ export function createReplyServer() {
   const pool = new McpPool();
   const server = http.createServer(async (req, res) => {
     const origin = req.headers.origin || '';
-    const trusted = originAllowed(origin);
+    // Tailscale serve (or any reverse proxy) hands tailnet peers to us from loopback; a request that carries
+    // forwarding headers is not local even without an Origin, so it needs the token like any foreign page.
+    const proxied = !!(req.headers['x-forwarded-for'] || req.headers['tailscale-user-login']);
+    const trusted = !proxied && originAllowed(origin);
     const token = loadToken();
     if (req.method === 'OPTIONS') {
       const wantsToken = /x-reply-token/i.test(req.headers['access-control-request-headers'] || '');
@@ -104,6 +107,14 @@ export function createReplyServer() {
     }
     if (req.method === 'GET' && req.url.startsWith('/projects')) {
       sendJson(res, 200, { projects: discoverProjects() }, origin);
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/complete') {
+      try {
+        sendJson(res, 200, await handleComplete(JSON.parse((await readBody(req)) || '{}')), origin);
+      } catch (err) {
+        sendJson(res, 400, { error: String((err && err.message) || err) }, origin);
+      }
       return;
     }
     if (req.method === 'POST' && (req.url === '/context' || req.url === '/generate')) {

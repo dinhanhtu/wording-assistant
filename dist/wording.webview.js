@@ -25,6 +25,7 @@
     replyHelperMode: true,
     replyHelperUrl: 'http://127.0.0.1:9322',
     replyHelperToken: '',
+    completeViaHelper: false,
     projectIds: [],
     sources: {
       rag: true,
@@ -105,6 +106,7 @@
     cfg.replyHelperMode = !!cfg.replyHelperMode;
     cfg.replyHelperUrl = String(cfg.replyHelperUrl || DEFAULTS.replyHelperUrl).trim().replace(/\/+$/, '');
     cfg.replyHelperToken = String(cfg.replyHelperToken || '');
+    cfg.completeViaHelper = !!cfg.completeViaHelper;
     cfg.projectIds = Array.isArray(cfg.projectIds)
       ? cfg.projectIds.map(function (p) { return String(p || '').trim(); })
         .filter(Boolean).filter(function (p, i, a) { return a.indexOf(p) === i; }).slice(0, 20)
@@ -2923,7 +2925,21 @@
   var cfg = Object.assign({}, stored, injected);
   if (cfg.showSettingsButton === undefined) cfg.showSettingsButton = !root.__WORDING_NO_UI__;
 
-  if (root.WordingNative && typeof root.WordingNative.complete === 'function') {
+  // A phone cannot reach the model, so wording checks go through the helper, which holds the endpoint and key.
+  if (cfg.completeViaHelper && cfg.replyHelperUrl) {
+    WA.setTransport(async function (req) {
+      var c = WA.getConfig();
+      var res = await fetch(c.replyHelperUrl + '/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Reply-Token': c.replyHelperToken },
+        body: JSON.stringify({ messages: req.messages }),
+        signal: req.signal
+      });
+      var data = await res.json().catch(function () { return null; });
+      if (!res.ok || !data) throw new Error((data && data.error) || ('helper HTTP ' + res.status));
+      return data.content;
+    });
+  } else if (root.WordingNative && typeof root.WordingNative.complete === 'function') {
     WA.setTransport(function (req) {
       var payload = JSON.stringify({
         model: req.config.model,

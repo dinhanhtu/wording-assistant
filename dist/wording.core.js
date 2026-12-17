@@ -25,6 +25,7 @@
     replyHelperMode: true,
     replyHelperUrl: 'http://127.0.0.1:9322',
     replyHelperToken: '',
+    completeViaHelper: false,
     projectIds: [],
     sources: {
       rag: true,
@@ -105,6 +106,7 @@
     cfg.replyHelperMode = !!cfg.replyHelperMode;
     cfg.replyHelperUrl = String(cfg.replyHelperUrl || DEFAULTS.replyHelperUrl).trim().replace(/\/+$/, '');
     cfg.replyHelperToken = String(cfg.replyHelperToken || '');
+    cfg.completeViaHelper = !!cfg.completeViaHelper;
     cfg.projectIds = Array.isArray(cfg.projectIds)
       ? cfg.projectIds.map(function (p) { return String(p || '').trim(); })
         .filter(Boolean).filter(function (p, i, a) { return a.indexOf(p) === i; }).slice(0, 20)

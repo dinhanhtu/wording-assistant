@@ -37,6 +37,7 @@ let helperUrl;
 let pageUrl;
 let modelRequests = [];
 let contextRequests = [];
+let completeRequests = [];
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -76,6 +77,11 @@ function startServers() {
           { id: 'em', name: 'em', path: '/work/em', indexed: true },
           { id: 'acme-app', name: 'acme-app', path: '/work/acme-app', indexed: true }
         ] });
+        return;
+      }
+      if (req.url === '/complete' && req.method === 'POST') {
+        completeRequests.push({ token: req.headers['x-reply-token'], body: JSON.parse(await readBody(req)) });
+        send({ content: '{"issues":[]}' });
         return;
       }
       if (req.url === '/context' && req.method === 'POST') {
@@ -208,6 +214,35 @@ test('standalone: Reply draws on project context and, once learned, on the user\
     await replyToMessage(page);
     const third = replyRequests();
     assert.doesNotMatch(String(third[third.length - 1].body.messages[0].content), /own voice/);
+  } finally {
+    await browser.close();
+    await stopServers();
+  }
+});
+
+test('webview bundle: wording checks go through the helper with its token, not straight to a model', async () => {
+  await startServers();
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage();
+    modelRequests = [];
+    completeRequests = [];
+    await page.goto(pageUrl);
+    await page.evaluate(({ base, helper }) => {
+      window.__WORDING_CONFIG__ = {
+        enabled: true, completeViaHelper: true, replyHelperUrl: helper, replyHelperToken: 'phone-token',
+        baseUrl: base + '/v1', shadowMode: 'open', debounceMs: 50, minChars: 4, showSettingsButton: false
+      };
+    }, { base: mockUrl, helper: helperUrl });
+    await page.addScriptTag({ path: path.join(root, 'dist/wording.webview.js') });
+    await page.click('#ta');
+    await page.keyboard.type('this sentence is long enough to be checked');
+    await page.waitForFunction(() => document.getElementById('ta').value.length > 0);
+    for (let i = 0; i < 40 && completeRequests.length === 0; i++) await page.waitForTimeout(100);
+    assert.ok(completeRequests.length >= 1, 'helper /complete was called');
+    assert.equal(completeRequests[0].token, 'phone-token');
+    assert.ok(Array.isArray(completeRequests[0].body.messages) && completeRequests[0].body.messages.length >= 2);
+    assert.equal(modelRequests.length, 0, 'the page must not reach the model itself');
   } finally {
     await browser.close();
     await stopServers();

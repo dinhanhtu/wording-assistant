@@ -43,6 +43,18 @@ settings panel (base URL, API key, model, language, tone) and persists to `local
    See `android/WebViewIntegration.kt`.
 4. The in-page `W` badge lets the user choose base URL, model and API key on the device.
 
+Phone without a model endpoint (the em-pi Android app does this): publish the helper on the tailnet and let the
+page use it for everything. The helper keeps the model endpoint and key; the page only holds the helper token.
+
+```
+sudo tailscale serve --bg --https=9322 http://127.0.0.1:9322   # https://<host>.ts.net:9322, tailnet only
+npm run helper:link                                            # QR code: wording-helper://setup?url=...&token=...
+```
+Set `completeViaHelper: true` with `replyHelperUrl` and `replyHelperToken`; wording checks then go to
+the token-gated `POST /complete` (messages only: endpoint, key and model are the helper's). Requests that
+arrive through a proxy (`X-Forwarded-For`, `Tailscale-User-Login`) always need the token, even without an
+`Origin`. The em-pi app's `android/README.md` covers the app side.
+
 For programmatic configuration before injection:
 
 ```js
