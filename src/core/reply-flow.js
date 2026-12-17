@@ -73,6 +73,7 @@
       tones: W.config.REPLY_TONES.slice(),
       tone: s.tone,
       refines: W.config.REFINES.slice(),
+      refine: s.refine,
       groundedOnly: c.groundedOnly,
       canApply: s.ctx.kind === 'field',
       shadowMode: c.shadowMode,
@@ -116,6 +117,8 @@
     seq++;
     var mine = seq;
     var keep = !!o.keepContext;
+    // A refinement reshapes the previous draft once; any other redraft starts clean, so only the chip that made this draft stays lit.
+    s.refine = o.refine || '';
     render(s, 'loading', '');
     try {
       var res = await api.generateReply({

@@ -15,7 +15,7 @@ function selectedSources(sources) {
     learnings: s.learnings !== false,
     features: s.features !== false,
     architecture: s.architecture === true,
-    memory: s.memory !== false
+    memory: s.memory === true
   };
 }
 

@@ -249,6 +249,47 @@ test('webview bundle: wording checks go through the helper with its token, not s
   }
 });
 
+test('standalone: the refinement chip that made the draft stays lit until another redraft', async () => {
+  await startServers();
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage();
+    await page.goto(pageUrl);
+    await page.addScriptTag({ path: path.join(root, 'dist/wording.js') });
+    await page.evaluate(({ base, helper }) => {
+      window.WordingAssistant.start({
+        baseUrl: base + '/v1', apiKey: 'sk-test', model: 'qwen3.6-flash',
+        replyHelperUrl: helper, replyHelperMode: false, projectIds: ['em'],
+        shadowMode: 'open', debounceMs: 50, selectionAction: true, minChars: 4
+      });
+    }, { base: mockUrl, helper: helperUrl });
+    await replyToMessage(page);
+    const card = page.locator('#wording-assistant-host .reply');
+    const lit = () => card.locator('.refines button.active').allTextContents();
+    assert.deepEqual(await lit(), []);
+
+    await card.locator('button[data-refine="bullets"]').click();
+    await page.waitForFunction(() => {
+      const c = document.getElementById('wording-assistant-host').shadowRoot.querySelector('.reply');
+      return c.querySelector('.refines button.active');
+    }, null, { timeout: 8000 });
+    assert.deepEqual(await lit(), ['Bullets']);
+    const bg = (sel) => card.locator(sel).evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(await bg('button[data-refine="bullets"]'), 'rgb(47, 111, 237)');
+    assert.notEqual(await bg('button[data-refine="shorter"]'), 'rgb(47, 111, 237)');
+
+    await card.locator('button[data-tone="friendly"]').click();
+    await page.waitForFunction(() => {
+      const c = document.getElementById('wording-assistant-host').shadowRoot.querySelector('.reply');
+      return c.querySelector('.refines') && !c.querySelector('.refines button.active');
+    }, null, { timeout: 8000 });
+    assert.deepEqual(await lit(), []);
+  } finally {
+    await browser.close();
+    await stopServers();
+  }
+});
+
 test('chromium extension: style stays in storage.local, feeds Reply, and Clear removes it', async () => {
   await startServers();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wording-reply-ext-'));

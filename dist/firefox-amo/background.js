@@ -34,7 +34,8 @@
       learnings: true,
       features: true,
       architecture: false,
-      memory: true
+      // Cross-project notes outrank the selected project's own docs, so it is opt-in.
+      memory: false
     },
     groundedOnly: false,
     maxSnippets: 8,

@@ -21,6 +21,7 @@ test('reply config defaults, clamping and normalization', () => {
   assert.equal(def.learnStyle, true);
   assert.equal(def.sources.rag, true);
   assert.equal(def.sources.architecture, false);
+  assert.equal(def.sources.memory, false);
 
   const cfg = W.config.normalizeConfig({
     replyTone: 'bogus', replyLength: 'huge', maxSnippets: 99, maxContextChars: 50,

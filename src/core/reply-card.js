@@ -47,6 +47,7 @@
     '.reply .refines button{font:inherit;font-size:10.5px;padding:1px 7px;border-radius:6px;' +
       'border:1px dashed rgba(128,128,128,.5);background:transparent;color:inherit;cursor:pointer}',
     '.reply .refines button:hover{background:rgba(128,128,128,.12)}',
+    '.reply .refines button.active{background:#2f6fed;border:1px solid #2f6fed;color:#fff}',
     '.reply .acts{display:flex;gap:6px;justify-content:flex-end;margin-top:9px;flex-wrap:wrap}',
     '.reply .acts button{font:inherit;font-size:12px;padding:4px 10px;border-radius:6px;' +
       'border:1px solid #d0d7de;background:#f6f8fa;color:inherit;cursor:pointer}',
@@ -178,7 +179,7 @@
     }
     if (s.status === 'ready' && s.refines && s.refines.length) {
       var refines = el('div', 'row refines');
-      s.refines.forEach(function (r) { refines.appendChild(button('', LABELS[r] || r, 'data-refine', r)); });
+      s.refines.forEach(function (r) { refines.appendChild(button(s.refine === r ? 'active' : '', LABELS[r] || r, 'data-refine', r)); });
       card.appendChild(refines);
     }
     var acts = el('div', 'acts');
