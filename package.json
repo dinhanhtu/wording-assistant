@@ -9,6 +9,7 @@
     "helper:link": "node scripts/helper-link.mjs",
     "test:helper": "node --test tests/helper.test.mjs tests/complete.test.mjs",
     "install:min": "node scripts/install-min.mjs",
+    "install:ipad": "node scripts/install-ipad.mjs",
     "test:browser": "node --test tests/browser.test.mjs tests/reply.browser.test.mjs tests/badge.browser.test.mjs",
     "test": "node scripts/build.mjs && node --test tests/unit.test.mjs tests/reply.test.mjs && node --test tests/helper.test.mjs tests/complete.test.mjs && node --test tests/browser.test.mjs tests/reply.browser.test.mjs tests/badge.browser.test.mjs"
   }

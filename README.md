@@ -34,6 +34,17 @@ Min's built-in userscript manager runs page scripts without an extension backgro
 native/JS transport via `WordingAssistant.setTransport(fn)`. A floating `W` badge opens the
 settings panel (base URL, API key, model, language, tone) and persists to `localStorage`.
 
+## iPad / iPhone Safari (Userscripts app)
+
+Untested on a device. Safari cannot load the Firefox/Chromium extensions, so this uses the free **Userscripts** app (App Store) with a helper-backed userscript. Needs the iPad on the tailnet (Tailscale app connected) and the helper published with `tailscale serve --bg --https=9322 http://127.0.0.1:9322`.
+
+```sh
+npm run build
+node scripts/install-ipad.mjs --send   # writes ~/.config/reply-assistant/ipad/wording-assistant.user.js, then Taildrop to the iPad
+```
+
+On the iPad: open the Userscripts app once and choose a folder (iCloud Drive/Userscripts); in Tailscale, open the received file and Save to Files into that folder; enable the Userscripts extension in Safari (aA menu > Manage Extensions, allow on all websites). Select text on a page: Wording / Reply / Translate appear. The file embeds the helper token, so it is written 0600 outside the repo. Pages with a strict `connect-src` CSP can block the call to the helper.
+
 ## Android WebView
 
 1. Copy `dist/wording.js` into app assets.
