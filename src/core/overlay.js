@@ -15,6 +15,8 @@
   var selHandler = null;
   var replyBtn = null;
   var replyHandler = null;
+  var translateBtn = null;
+  var translateHandler = null;
   var clearHooks = [];
   var rwState = null;
 
@@ -58,6 +60,7 @@
         'font:600 12px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer;' +
         'box-shadow:0 2px 8px rgba(0,0,0,.22);z-index:3}',
       '.replybtn{background:#1f883d;border-color:#1f883d}',
+      '.translatebtn{background:#8250df;border-color:#8250df}',
       '.rw{position:fixed;display:none;width:min(380px,calc(100vw - 16px));max-height:min(360px,calc(100vh - 16px));' +
         'overflow:auto;box-sizing:border-box;background:#fff;color:#1f2328;border:1px solid #d0d7de;' +
         'border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 12px;' +
@@ -72,7 +75,7 @@
         'border:1px solid #d0d7de;background:#f6f8fa;color:inherit;cursor:pointer}',
       '@media (prefers-color-scheme: dark){.tones button{background:#2d333b;border-color:#444c56}}',
       '.tones button.active{background:#2f6fed;border-color:#2f6fed;color:#fff}'
-    ].join('\n') + '\n' + W.learn.CSS;
+    ].join('\n') + '\n' + W.learn.CSS + '\n' + W.translate.CSS;
   }
 
   function bindPopup() {
@@ -131,6 +134,18 @@
         if (fn) fn();
       });
       shadow.appendChild(replyBtn);
+      translateBtn = document.createElement('button');
+      translateBtn.type = 'button';
+      translateBtn.className = 'selbtn translatebtn';
+      translateBtn.textContent = 'Translate';
+      translateBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      translateBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var fn = translateHandler;
+        if (fn) fn();
+      });
+      shadow.appendChild(translateBtn);
       rwCard = document.createElement('div');
       rwCard.className = 'rw';
       rwCard.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -291,27 +306,35 @@
     el.style.visibility = 'visible';
   }
 
-  function showSelectionAction(field, rect, onClick, shadowMode, onReply) {
+  function showSelectionAction(field, rect, onClick, shadowMode, onReply, onTranslate) {
     ensureHost(field, shadowMode || 'closed');
     selHandler = onClick || null;
     replyHandler = onReply || null;
+    translateHandler = onTranslate || null;
     placeNear(selBtn, rect, true);
-    if (onReply) {
-      placeNear(replyBtn, rect, true);
-      // Sits right of the Wording button; both share the same vertical slot.
-      var left = (parseInt(selBtn.style.left, 10) || 0) + selBtn.offsetWidth + 6;
-      replyBtn.style.left = Math.max(8, Math.min(window.innerWidth - replyBtn.offsetWidth - 8, left)) + 'px';
-      replyBtn.style.top = selBtn.style.top;
-    } else {
-      replyBtn.style.display = 'none';
-    }
+    // Extra buttons sit right of the previous one; all share the Wording button's vertical slot.
+    var prev = selBtn;
+    [[replyBtn, onReply], [translateBtn, onTranslate]].forEach(function (pair) {
+      var btn = pair[0];
+      if (!pair[1]) {
+        btn.style.display = 'none';
+        return;
+      }
+      placeNear(btn, rect, true);
+      var left = (parseInt(prev.style.left, 10) || 0) + prev.offsetWidth + 6;
+      btn.style.left = Math.max(8, Math.min(window.innerWidth - btn.offsetWidth - 8, left)) + 'px';
+      btn.style.top = selBtn.style.top;
+      prev = btn;
+    });
   }
 
   function hideSelectionAction() {
     if (selBtn) selBtn.style.display = 'none';
     if (replyBtn) replyBtn.style.display = 'none';
+    if (translateBtn) translateBtn.style.display = 'none';
     selHandler = null;
     replyHandler = null;
+    translateHandler = null;
   }
 
   function clearSelection() {
@@ -343,7 +366,8 @@
     while (rwCard.firstChild) rwCard.removeChild(rwCard.firstChild);
     var title = document.createElement('div');
     title.className = 'lab';
-    title.textContent = state.status === 'loading' ? 'Wording\u2026' : 'Wording';
+    var heading = state.title || 'Wording';
+    title.textContent = state.status === 'loading' ? heading + '\u2026' : heading;
     rwCard.appendChild(title);
     if (state.original) {
       var orig = document.createElement('div');
@@ -354,7 +378,7 @@
     if (state.status === 'loading') {
       var wait = document.createElement('div');
       wait.className = 'reason';
-      wait.textContent = 'Rewriting...';
+      wait.textContent = state.waitText || 'Rewriting...';
       rwCard.appendChild(wait);
     } else if (state.status === 'error') {
       var err = document.createElement('div');
@@ -432,6 +456,7 @@
       popText: pop ? pop.textContent : '',
       selButtonVisible: !!selBtn && selBtn.style.display !== 'none',
       replyButtonVisible: !!replyBtn && replyBtn.style.display !== 'none',
+      translateButtonVisible: !!translateBtn && translateBtn.style.display !== 'none',
       rewriteVisible: !!rwCard && rwCard.style.display !== 'none',
       rewriteText: rwCard ? rwCard.textContent : ''
     };

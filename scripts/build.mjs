@@ -15,7 +15,7 @@ const VERSION = '0.2.0';
 // Reply modules load before selection.js (it opens the Reply flow); reply.js extends
 // the assistant so it must come after assistant.js.
 const coreFiles = [
-  'config.js', 'prompt.js', 'model.js', 'learn.js', 'style.js', 'reply-prompt.js', 'reply-service.js',
+  'config.js', 'prompt.js', 'model.js', 'learn.js', 'translate.js', 'style.js', 'reply-prompt.js', 'reply-service.js',
   'fields.js', 'overlay.js', 'reply-card.js', 'reply-flow.js', 'selection.js',
   'assistant.js', 'reply.js', 'settings.js'
 ];

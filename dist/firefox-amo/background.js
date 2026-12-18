@@ -17,6 +17,9 @@
     shadowMode: 'closed',
     selectionAction: true,
     selectionMinChars: 4,
+    translateButton: true,
+    // Costs one model call per selection, so it is opt-in.
+    autoTranslate: false,
     authMode: 'apiKey',
     helperUrl: 'http://127.0.0.1:9321',
     replyEnabled: true,
@@ -102,6 +105,8 @@
     cfg.shadowMode = cfg.shadowMode === 'open' ? 'open' : 'closed';
     cfg.selectionAction = cfg.selectionAction !== false;
     cfg.selectionMinChars = Math.max(1, Number(cfg.selectionMinChars) || DEFAULTS.selectionMinChars);
+    cfg.translateButton = cfg.translateButton !== false;
+    cfg.autoTranslate = !!cfg.autoTranslate;
     cfg.authMode = cfg.authMode === 'ompGateway' ? 'ompGateway' : 'apiKey';
     cfg.helperUrl = String(cfg.helperUrl || DEFAULTS.helperUrl).trim().replace(/\/+$/, '');
     cfg.replyEnabled = cfg.replyEnabled !== false;

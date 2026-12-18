@@ -134,6 +134,10 @@
     debounce.value = String(cfg.debounceMs);
     card.appendChild(field('Debounce (ms)', debounce));
 
+    var translateButton = checkbox('Show a Translate button on selected text', cfg.translateButton);
+    card.appendChild(translateButton.wrap);
+    var autoTranslate = checkbox('Show the translation automatically when selecting (one model call per selection)', cfg.autoTranslate);
+    card.appendChild(autoTranslate.wrap);
     var replyEnabled = checkbox('Show a Reply button on selected text', cfg.replyEnabled);
     card.appendChild(replyEnabled.wrap);
     var helperUrl = el('input');
@@ -185,6 +189,8 @@
       var next = W.config.normalizeConfig({
         enabled: enabled.checked,
         replyEnabled: replyEnabled.input.checked,
+        translateButton: translateButton.input.checked,
+        autoTranslate: autoTranslate.input.checked,
         replyHelperUrl: helperUrl.value,
         replyHelperToken: helperToken.value,
         learnStyle: learn.input.checked,

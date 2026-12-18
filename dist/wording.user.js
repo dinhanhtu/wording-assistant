@@ -27,6 +27,9 @@
     shadowMode: 'closed',
     selectionAction: true,
     selectionMinChars: 4,
+    translateButton: true,
+    // Costs one model call per selection, so it is opt-in.
+    autoTranslate: false,
     authMode: 'apiKey',
     helperUrl: 'http://127.0.0.1:9321',
     replyEnabled: true,
@@ -112,6 +115,8 @@
     cfg.shadowMode = cfg.shadowMode === 'open' ? 'open' : 'closed';
     cfg.selectionAction = cfg.selectionAction !== false;
     cfg.selectionMinChars = Math.max(1, Number(cfg.selectionMinChars) || DEFAULTS.selectionMinChars);
+    cfg.translateButton = cfg.translateButton !== false;
+    cfg.autoTranslate = !!cfg.autoTranslate;
     cfg.authMode = cfg.authMode === 'ompGateway' ? 'ompGateway' : 'apiKey';
     cfg.helperUrl = String(cfg.helperUrl || DEFAULTS.helperUrl).trim().replace(/\/+$/, '');
     cfg.replyEnabled = cfg.replyEnabled !== false;
@@ -583,6 +588,153 @@
   W.learn = {
     buildMessages: buildMessages, parse: parse, explain: explain,
     controller: controller, label: label, render: render, CSS: CSS
+  };
+})(globalThis);
+
+(function (root) {
+  'use strict';
+  var W = root.__wording;
+  var LIVE_DELAY = 350;
+  var CACHE_MAX = 20;
+  var cache = new Map();
+  var box = null;
+  var timer = null;
+  var seq = 0;
+  var hooked = false;
+
+  function system(lang) {
+    return [
+      'You are a translator. Translate the user\'s text into ' + lang + '.',
+      'If the text is already ' + lang + ', translate it into natural English instead.',
+      'Keep names, numbers, code, links and line breaks. Reply with the translation only, no quotes or notes.'
+    ].join('\n');
+  }
+
+  function buildMessages(text, cfg) {
+    var body = String(text || '').slice(0, (cfg && cfg.maxTextChars) || 4000);
+    var lang = (cfg && cfg.learnLanguage) || W.config.DEFAULTS.learnLanguage;
+    return [{ role: 'system', content: system(lang) }, { role: 'user', content: body }];
+  }
+
+  async function run(text, cfg, transport, signal) {
+    var messages = buildMessages(text, cfg);
+    var raw = transport
+      ? await transport({ messages: messages, config: cfg, text: text, signal: signal, kind: 'translate' })
+      : await W.model.directFetch({ messages: messages, config: cfg, signal: signal });
+    var out = String(raw || '').trim();
+    if (!out) throw new Error('Model returned no translation');
+    return out;
+  }
+
+  // The button and the live preview often translate the same selection back to back.
+  function cached(api, text) {
+    var key = api.getConfig().learnLanguage + '\n' + text;
+    if (!cache.has(key)) {
+      var p = api.translate(text);
+      p.catch(function () { cache.delete(key); });
+      cache.set(key, p);
+      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+    }
+    return cache.get(key);
+  }
+
+  function hideLive() {
+    clearTimeout(timer);
+    seq++;
+    if (box) box.style.display = 'none';
+  }
+
+  // Cards and live previews share one sequence: any newer UI or a dismissed selection drops a late answer.
+  function hookOnce() {
+    if (hooked) return;
+    hooked = true;
+    W.overlay.onClear(hideLive);
+  }
+
+  function paint(ctx, c, kind, text) {
+    var shadow = W.overlay.mount(ctx.field || null, c.shadowMode);
+    if (!box) {
+      box = document.createElement('div');
+      box.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      shadow.appendChild(box);
+    }
+    box.className = 'live ' + kind;
+    box.textContent = text;
+    W.overlay.placeNear(box, ctx.rect, false);
+  }
+
+  function live(api, ctx) {
+    hookOnce();
+    hideLive();
+    var mine = seq;
+    timer = setTimeout(async function () {
+      var c = api.getConfig();
+      paint(ctx, c, 'wait', 'Translating...');
+      try {
+        var out = await cached(api, ctx.text);
+        if (mine === seq) paint(ctx, c, 'ok', out);
+      } catch (err) {
+        if (mine === seq) paint(ctx, c, 'err', String((err && err.message) || err));
+      }
+    }, LIVE_DELAY);
+  }
+
+  async function open(api, ctx) {
+    hookOnce();
+    var c = api.getConfig();
+    var dismiss = function () {
+      W.selection.reset();
+      W.overlay.clearSelection();
+    };
+    var base = {
+      title: 'Translation', waitText: 'Translating...', original: ctx.text,
+      shadowMode: c.shadowMode, onDismiss: dismiss
+    };
+    var show = function (state) { W.overlay.showRewrite(ctx.field || null, ctx.rect, Object.assign({}, base, state)); };
+    show({ status: 'loading' });
+    // showRewrite runs the clear hooks, so the sequence is taken only after it.
+    var mine = seq;
+    try {
+      var result = await cached(api, ctx.text);
+      if (mine !== seq) return;
+      var ready;
+      var learn = W.learn.controller(function (text) { return api.explain(text); }, function () {
+        if (W.overlay.getDebug().rewriteVisible) {
+          ready.learn = learn.get();
+          show(ready);
+        }
+      });
+      ready = {
+        status: 'ready', result: result,
+        onLearn: function () { learn.toggle(ctx.text); },
+        onCopy: function (text) {
+          var done = function () { dismiss(); };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text || result).then(done).catch(done);
+          } else {
+            done();
+          }
+        }
+      };
+      show(ready);
+    } catch (err) {
+      if (mine === seq) show({ status: 'error', error: String((err && err.message) || err) });
+    }
+  }
+
+  var CSS = [
+    '.live{position:fixed;display:none;max-width:min(420px,calc(100vw - 16px));max-height:30vh;overflow:auto;' +
+      'box-sizing:border-box;background:#fff;color:#1f2328;border:1px solid #d0d7de;border-left:3px solid #8250df;' +
+      'border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.16);padding:6px 10px;' +
+      'font:12.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;white-space:pre-wrap;' +
+      'word-break:break-word;pointer-events:auto;z-index:4}',
+    '@media (prefers-color-scheme: dark){.live{background:#1f2328;color:#e6edf3;border-color:#3d444d;border-left-color:#8250df}}',
+    '.live.wait{opacity:.7}',
+    '.live.err{color:#d00}'
+  ].join('\n');
+
+  W.translate = {
+    buildMessages: buildMessages, run: run, open: open, live: live, hideLive: hideLive, CSS: CSS
   };
 })(globalThis);
 
@@ -1426,6 +1578,8 @@
   var selHandler = null;
   var replyBtn = null;
   var replyHandler = null;
+  var translateBtn = null;
+  var translateHandler = null;
   var clearHooks = [];
   var rwState = null;
 
@@ -1469,6 +1623,7 @@
         'font:600 12px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer;' +
         'box-shadow:0 2px 8px rgba(0,0,0,.22);z-index:3}',
       '.replybtn{background:#1f883d;border-color:#1f883d}',
+      '.translatebtn{background:#8250df;border-color:#8250df}',
       '.rw{position:fixed;display:none;width:min(380px,calc(100vw - 16px));max-height:min(360px,calc(100vh - 16px));' +
         'overflow:auto;box-sizing:border-box;background:#fff;color:#1f2328;border:1px solid #d0d7de;' +
         'border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 12px;' +
@@ -1483,7 +1638,7 @@
         'border:1px solid #d0d7de;background:#f6f8fa;color:inherit;cursor:pointer}',
       '@media (prefers-color-scheme: dark){.tones button{background:#2d333b;border-color:#444c56}}',
       '.tones button.active{background:#2f6fed;border-color:#2f6fed;color:#fff}'
-    ].join('\n') + '\n' + W.learn.CSS;
+    ].join('\n') + '\n' + W.learn.CSS + '\n' + W.translate.CSS;
   }
 
   function bindPopup() {
@@ -1542,6 +1697,18 @@
         if (fn) fn();
       });
       shadow.appendChild(replyBtn);
+      translateBtn = document.createElement('button');
+      translateBtn.type = 'button';
+      translateBtn.className = 'selbtn translatebtn';
+      translateBtn.textContent = 'Translate';
+      translateBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      translateBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var fn = translateHandler;
+        if (fn) fn();
+      });
+      shadow.appendChild(translateBtn);
       rwCard = document.createElement('div');
       rwCard.className = 'rw';
       rwCard.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -1702,27 +1869,35 @@
     el.style.visibility = 'visible';
   }
 
-  function showSelectionAction(field, rect, onClick, shadowMode, onReply) {
+  function showSelectionAction(field, rect, onClick, shadowMode, onReply, onTranslate) {
     ensureHost(field, shadowMode || 'closed');
     selHandler = onClick || null;
     replyHandler = onReply || null;
+    translateHandler = onTranslate || null;
     placeNear(selBtn, rect, true);
-    if (onReply) {
-      placeNear(replyBtn, rect, true);
-      // Sits right of the Wording button; both share the same vertical slot.
-      var left = (parseInt(selBtn.style.left, 10) || 0) + selBtn.offsetWidth + 6;
-      replyBtn.style.left = Math.max(8, Math.min(window.innerWidth - replyBtn.offsetWidth - 8, left)) + 'px';
-      replyBtn.style.top = selBtn.style.top;
-    } else {
-      replyBtn.style.display = 'none';
-    }
+    // Extra buttons sit right of the previous one; all share the Wording button's vertical slot.
+    var prev = selBtn;
+    [[replyBtn, onReply], [translateBtn, onTranslate]].forEach(function (pair) {
+      var btn = pair[0];
+      if (!pair[1]) {
+        btn.style.display = 'none';
+        return;
+      }
+      placeNear(btn, rect, true);
+      var left = (parseInt(prev.style.left, 10) || 0) + prev.offsetWidth + 6;
+      btn.style.left = Math.max(8, Math.min(window.innerWidth - btn.offsetWidth - 8, left)) + 'px';
+      btn.style.top = selBtn.style.top;
+      prev = btn;
+    });
   }
 
   function hideSelectionAction() {
     if (selBtn) selBtn.style.display = 'none';
     if (replyBtn) replyBtn.style.display = 'none';
+    if (translateBtn) translateBtn.style.display = 'none';
     selHandler = null;
     replyHandler = null;
+    translateHandler = null;
   }
 
   function clearSelection() {
@@ -1754,7 +1929,8 @@
     while (rwCard.firstChild) rwCard.removeChild(rwCard.firstChild);
     var title = document.createElement('div');
     title.className = 'lab';
-    title.textContent = state.status === 'loading' ? 'Wording\u2026' : 'Wording';
+    var heading = state.title || 'Wording';
+    title.textContent = state.status === 'loading' ? heading + '\u2026' : heading;
     rwCard.appendChild(title);
     if (state.original) {
       var orig = document.createElement('div');
@@ -1765,7 +1941,7 @@
     if (state.status === 'loading') {
       var wait = document.createElement('div');
       wait.className = 'reason';
-      wait.textContent = 'Rewriting...';
+      wait.textContent = state.waitText || 'Rewriting...';
       rwCard.appendChild(wait);
     } else if (state.status === 'error') {
       var err = document.createElement('div');
@@ -1843,6 +2019,7 @@
       popText: pop ? pop.textContent : '',
       selButtonVisible: !!selBtn && selBtn.style.display !== 'none',
       replyButtonVisible: !!replyBtn && replyBtn.style.display !== 'none',
+      translateButtonVisible: !!translateBtn && translateBtn.style.display !== 'none',
       rewriteVisible: !!rwCard && rwCard.style.display !== 'none',
       rewriteText: rwCard ? rwCard.textContent : ''
     };
@@ -2344,6 +2521,7 @@
     if (!ctx) {
       current = null;
       W.overlay.hideSelectionAction();
+      W.translate.hideLive();
       return;
     }
     if (current && current.kind === ctx.kind && current.text === ctx.text &&
@@ -2354,7 +2532,10 @@
       openRewrite(ctx);
     }, c.shadowMode, c.replyEnabled ? function () {
       W.replyFlow.open(api, ctx);
+    } : null, c.translateButton ? function () {
+      W.translate.open(api, ctx);
     } : null);
+    if (c.autoTranslate) W.translate.live(api, ctx);
   }
 
   function scheduleRefresh() {
@@ -2790,6 +2971,9 @@
       }
       return W.model.rewriteText(String(text || '').slice(0, c.maxTextChars), c, transport, signal);
     },
+    translate: function (text, signal) {
+      return W.translate.run(String(text || '').slice(0, cfg.maxTextChars), cfg, transport, signal);
+    },
     explain: function (text, signal) {
       return W.learn.explain(String(text || '').slice(0, cfg.maxTextChars), cfg, transport, signal);
     },
@@ -3007,6 +3191,10 @@
     debounce.value = String(cfg.debounceMs);
     card.appendChild(field('Debounce (ms)', debounce));
 
+    var translateButton = checkbox('Show a Translate button on selected text', cfg.translateButton);
+    card.appendChild(translateButton.wrap);
+    var autoTranslate = checkbox('Show the translation automatically when selecting (one model call per selection)', cfg.autoTranslate);
+    card.appendChild(autoTranslate.wrap);
     var replyEnabled = checkbox('Show a Reply button on selected text', cfg.replyEnabled);
     card.appendChild(replyEnabled.wrap);
     var helperUrl = el('input');
@@ -3058,6 +3246,8 @@
       var next = W.config.normalizeConfig({
         enabled: enabled.checked,
         replyEnabled: replyEnabled.input.checked,
+        translateButton: translateButton.input.checked,
+        autoTranslate: autoTranslate.input.checked,
         replyHelperUrl: helperUrl.value,
         replyHelperToken: helperToken.value,
         learnStyle: learn.input.checked,

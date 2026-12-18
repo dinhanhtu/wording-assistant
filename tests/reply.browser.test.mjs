@@ -67,6 +67,8 @@ function startServers() {
           translation: 'Ban dich xin chao',
           points: [{ quote: 'Could you explain', pattern: 'Could you + verb', meaning: 'Cach nho lich su.', example: 'Could you send me the file?' }]
         });
+      } else if (/You are a translator/.test(system)) {
+        content = 'Xin chao ban';
       } else if (/rewrites the selected sentence/.test(system)) {
         content = JSON.stringify({ rewrite: 'Rewritten text' });
       }
@@ -337,6 +339,55 @@ test('standalone: Learn translates the shown text and teaches its grammar on bot
     }, null, { timeout: 8000 });
     assert.equal(coachRequests().length, 2);
     assert.equal(coachRequests()[1].body.messages[1].content, 'Rewritten text');
+  } finally {
+    await browser.close();
+    await stopServers();
+  }
+});
+
+test('standalone: Translate button shows a translation card, and live mode shows it above the selection without a click', async () => {
+  await startServers();
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  const startPage = async (extra) => {
+    const page = await browser.newPage();
+    await page.goto(pageUrl);
+    await page.addScriptTag({ path: path.join(root, 'dist/wording.js') });
+    await page.evaluate(({ base, extra }) => {
+      window.WordingAssistant.start(Object.assign({
+        baseUrl: base + '/v1', apiKey: 'sk-test', model: 'qwen3.6-flash',
+        replyEnabled: false, shadowMode: 'open', debounceMs: 50, selectionAction: true, minChars: 4
+      }, extra));
+    }, { base: mockUrl, extra });
+    return page;
+  };
+  const translatorRequests = () => modelRequests.filter((r) => /You are a translator/.test(String(r.body.messages[0].content)));
+  try {
+    modelRequests = [];
+    const page = await startPage({});
+    await selectPageText(page, '#msg');
+    const host = page.locator('#wording-assistant-host');
+    await host.locator('.translatebtn').click();
+    const rw = host.locator('.rw');
+    await rw.locator('button[data-act="copy"]').waitFor({ timeout: 8000 });
+    assert.match(await rw.textContent(), /Translation/);
+    assert.match(await rw.textContent(), /Xin chao ban/);
+    assert.equal(await rw.locator('button[data-act="apply"]').count(), 0);
+    assert.equal(translatorRequests().length, 1);
+    assert.equal(await host.locator('.live').count(), 0);
+
+    modelRequests = [];
+    const off = await startPage({ translateButton: false });
+    await selectPageText(off, '#msg');
+    await off.locator('#wording-assistant-host .selbtn:not(.replybtn):not(.translatebtn)').waitFor({ timeout: 8000 });
+    assert.equal(await off.locator('#wording-assistant-host .translatebtn').isVisible(), false);
+
+    const auto = await startPage({ autoTranslate: true });
+    await selectPageText(auto, '#msg');
+    const liveBox = auto.locator('#wording-assistant-host .live.ok');
+    await liveBox.waitFor({ timeout: 8000 });
+    assert.equal((await liveBox.textContent()).trim(), 'Xin chao ban');
+    await auto.mouse.click(5, 5);
+    await auto.waitForFunction(() => getComputedStyle(document.getElementById('wording-assistant-host').shadowRoot.querySelector('.live')).display === 'none');
   } finally {
     await browser.close();
     await stopServers();

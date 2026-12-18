@@ -147,10 +147,12 @@
     <span id="projectStatus"></span>
   </div>
 
-  <h2>Learn</h2>
+  <h2>Translate and learn</h2>
   <label for="learnLanguage">Translate into</label>
   <select id="learnLanguage"></select>
-  <div class="hint">Language for the Learn button's translation and explanations.</div>
+  <div class="hint">Language for the Translate and Learn buttons. Text already in this language is translated to English.</div>
+  <label class="check"><input type="checkbox" id="translateButton"> Show a Translate button on selected text</label>
+  <label class="check"><input type="checkbox" id="autoTranslate"> Show the translation automatically when selecting text (one model call per selection)</label>
 
   <h2>Your writing style</h2>
   <label class="check"><input type="checkbox" id="learnStyle"> Learn my writing style and use it in replies</label>

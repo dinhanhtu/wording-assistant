@@ -75,6 +75,7 @@
     if (!ctx) {
       current = null;
       W.overlay.hideSelectionAction();
+      W.translate.hideLive();
       return;
     }
     if (current && current.kind === ctx.kind && current.text === ctx.text &&
@@ -85,7 +86,10 @@
       openRewrite(ctx);
     }, c.shadowMode, c.replyEnabled ? function () {
       W.replyFlow.open(api, ctx);
+    } : null, c.translateButton ? function () {
+      W.translate.open(api, ctx);
     } : null);
+    if (c.autoTranslate) W.translate.live(api, ctx);
   }
 
   function scheduleRefresh() {

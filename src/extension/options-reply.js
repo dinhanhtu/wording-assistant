@@ -70,6 +70,8 @@
     $('groundedOnly').checked = cfg.groundedOnly;
     $('learnStyle').checked = cfg.learnStyle;
     $('learnLanguage').value = cfg.learnLanguage;
+    $('translateButton').checked = cfg.translateButton;
+    $('autoTranslate').checked = cfg.autoTranslate;
     picked = (cfg.projectIds || []).slice();
     document.querySelectorAll('.src').forEach(function (cb) { cb.checked = !!cfg.sources[cb.value]; });
     renderProjects();
@@ -96,6 +98,8 @@
       groundedOnly: $('groundedOnly').checked,
       learnStyle: $('learnStyle').checked,
       learnLanguage: $('learnLanguage').value,
+      translateButton: $('translateButton').checked,
+      autoTranslate: $('autoTranslate').checked,
       sources: sources,
       projectIds: ids
     };
