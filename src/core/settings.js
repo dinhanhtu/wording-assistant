@@ -183,6 +183,7 @@
         groundedOnly: cfg.groundedOnly,
         maxSnippets: cfg.maxSnippets,
         maxContextChars: cfg.maxContextChars,
+        maxContextSentences: cfg.maxContextSentences,
         model: model.value,
         baseUrl: baseUrl.value,
         apiKey: apiKey.value,

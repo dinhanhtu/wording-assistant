@@ -20,12 +20,43 @@ export function redactSecrets(input) {
   return s;
 }
 
+// End offsets of each sentence; a terminator only counts before whitespace so "v1.2" and "e.g.x" stay whole.
+function sentenceEnds(text) {
+  const ends = [];
+  const re = /[.!?。！？]["')\]]*(?=\s|$)|\n/g;
+  let m;
+  while ((m = re.exec(text))) ends.push(m.index + m[0].length);
+  if (!ends.length || ends[ends.length - 1] < text.trimEnd().length) ends.push(text.length);
+  return ends;
+}
+
+export function countSentences(text) {
+  return text.trim() ? sentenceEnds(text).length : 0;
+}
+
+// Cuts at a sentence end so retrieved context never stops mid-sentence. Only a first sentence longer than
+// maxChars (a code block, a URL list) is cut at a word, since returning nothing would drop the snippet.
+export function clipSentences(text, maxChars, maxSentences = Infinity) {
+  const s = String(text || '');
+  let cut = 0;
+  let n = 0;
+  for (const end of sentenceEnds(s)) {
+    if (end > maxChars || n >= maxSentences) break;
+    cut = end;
+    n++;
+  }
+  if (cut === 0 && maxSentences > 0) {
+    const head = s.slice(0, maxChars);
+    return s.length <= maxChars ? head.trim() : head.replace(/\s+\S*$/, '').trim();
+  }
+  return s.slice(0, cut).trim();
+}
+
 export function cleanupText(text, maxLen = 1400) {
-  return redactSecrets(String(text || ''))
+  return clipSentences(redactSecrets(String(text || ''))
     .replace(/\u0000/g, '')
     .replace(/[ \t]+\n/g, '\n')
-    .trim()
-    .slice(0, maxLen);
+    .trim(), maxLen);
 }
 
 export function queryTokens(text) {

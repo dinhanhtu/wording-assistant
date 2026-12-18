@@ -1,5 +1,5 @@
 import {
-  cleanupText, makeSnippet, queryTokens,
+  cleanupText, clipSentences, countSentences, makeSnippet, queryTokens,
   parseRagOutput, parseBehaviorsOutput, parseLearningsOutput,
   parseTasksOutput, parseFeaturesOutput, parseArchitectureOutput, parseMemoryOutput
 } from './parsers.mjs';
@@ -37,6 +37,7 @@ export async function retrieveContext(input, allProjects, pool) {
   const keyword = tokens.slice(0, 12).join(' ').slice(0, 240);
   const maxSnippets = Math.min(20, Math.max(1, Number(input.maxSnippets) || 8));
   const maxChars = Math.min(20000, Math.max(1000, Number(input.maxContextChars) || 6000));
+  const maxSentences = Math.min(200, Math.max(5, Number(input.maxContextSentences) || 60));
   const jobs = [];
 
   // "Task SIT-96 not found" just means this project does not track that id; the
@@ -131,14 +132,16 @@ export async function retrieveContext(input, allProjects, pool) {
 
   const snippets = [];
   let usedChars = 0;
+  let usedSentences = 0;
   for (const snip of deduped) {
     if (snippets.length >= maxSnippets) break;
     const remaining = maxChars - usedChars;
-    if (remaining < 120) break;
-    const body = snip.text.length > remaining ? snip.text.slice(0, remaining) : snip.text;
-    const next = Object.assign({}, snip, { text: body, id: `S${snippets.length + 1}` });
-    snippets.push(next);
+    if (remaining < 120 || usedSentences >= maxSentences) break;
+    const body = clipSentences(snip.text, remaining, maxSentences - usedSentences);
+    if (!body) continue;
+    snippets.push(Object.assign({}, snip, { text: body, id: `S${snippets.length + 1}` }));
     usedChars += body.length;
+    usedSentences += countSentences(body);
   }
 
   return {

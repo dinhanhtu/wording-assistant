@@ -46,6 +46,7 @@
       sources: payload.sources || cfg.sources,
       maxSnippets: cfg.maxSnippets,
       maxContextChars: cfg.maxContextChars,
+      maxContextSentences: cfg.maxContextSentences,
       groundedOnly: payload.groundedOnly !== undefined ? payload.groundedOnly : cfg.groundedOnly,
       language: cfg.language,
       learnStyle: cfg.learnStyle,
@@ -63,7 +64,8 @@
         autoProjects: cfg.autoProjects,
         sources: payload.sources || cfg.sources,
         maxSnippets: cfg.maxSnippets,
-        maxContextChars: cfg.maxContextChars
+        maxContextChars: cfg.maxContextChars,
+        maxContextSentences: cfg.maxContextSentences
       });
       out.snippets = Array.isArray(ctx.snippets) ? ctx.snippets : [];
       out.projectIds = Array.isArray(ctx.projectIds) ? ctx.projectIds : [];

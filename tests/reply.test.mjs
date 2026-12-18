@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  redactSecrets, parseRagOutput, parseBehaviorsOutput, parseTasksOutput, parseMemoryOutput
+  clipSentences, redactSecrets, parseRagOutput, parseBehaviorsOutput, parseTasksOutput, parseMemoryOutput
 } from '../companion/parsers.mjs';
 
 const require = createRequire(import.meta.url);
@@ -13,6 +13,15 @@ require(path.join(root, 'src/core/config.js'));
 require(path.join(root, 'src/core/style.js'));
 require(path.join(root, 'src/core/reply-prompt.js'));
 const W = globalThis.__wording;
+
+test('clipSentences stops at a sentence end under the char and sentence caps', () => {
+  const text = 'Deploy runs nightly. See v1.2 notes for e.g.the flags! Is it safe? Yes, it is.';
+  assert.equal(clipSentences(text, 45), 'Deploy runs nightly.');
+  assert.equal(clipSentences(text, 200, 2), 'Deploy runs nightly. See v1.2 notes for e.g.the flags!');
+  assert.equal(clipSentences(text, 200), text);
+  // One sentence longer than the budget is cut at a word rather than dropped.
+  assert.equal(clipSentences('alpha beta gamma delta', 12), 'alpha beta');
+});
 
 test('reply config defaults, clamping and normalization', () => {
   const def = W.config.normalizeConfig();
@@ -32,6 +41,9 @@ test('reply config defaults, clamping and normalization', () => {
   assert.equal(cfg.replyLength, 'medium');
   assert.equal(cfg.maxSnippets, 20);
   assert.equal(cfg.maxContextChars, 1000);
+  assert.equal(def.maxContextSentences, 60);
+  assert.equal(W.config.normalizeConfig({ maxContextSentences: 9999 }).maxContextSentences, 200);
+  assert.equal(W.config.normalizeConfig({ maxContextSentences: 1 }).maxContextSentences, 5);
   assert.deepEqual(cfg.projectIds, ['em', 'acme-app']);
   assert.equal(cfg.replyHelperUrl, 'http://127.0.0.1:9322');
   assert.equal(cfg.sources.rag, false);

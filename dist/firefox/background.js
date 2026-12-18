@@ -40,6 +40,7 @@
     groundedOnly: false,
     maxSnippets: 8,
     maxContextChars: 6000,
+    maxContextSentences: 60,
     autoProjects: true,
     learnStyle: true,
     learnLanguage: 'Vietnamese'
@@ -118,6 +119,7 @@
     cfg.groundedOnly = !!cfg.groundedOnly;
     cfg.maxSnippets = Math.min(20, Math.max(1, Number(cfg.maxSnippets) || DEFAULTS.maxSnippets));
     cfg.maxContextChars = Math.min(20000, Math.max(1000, Number(cfg.maxContextChars) || DEFAULTS.maxContextChars));
+    cfg.maxContextSentences = Math.min(200, Math.max(5, Number(cfg.maxContextSentences) || DEFAULTS.maxContextSentences));
     cfg.autoProjects = cfg.autoProjects !== false;
     cfg.learnStyle = cfg.learnStyle !== false;
     cfg.learnLanguage = LEARN_LANGUAGES.indexOf(cfg.learnLanguage) !== -1 ? cfg.learnLanguage : DEFAULTS.learnLanguage;
@@ -609,6 +611,7 @@
       sources: payload.sources || cfg.sources,
       maxSnippets: cfg.maxSnippets,
       maxContextChars: cfg.maxContextChars,
+      maxContextSentences: cfg.maxContextSentences,
       groundedOnly: payload.groundedOnly !== undefined ? payload.groundedOnly : cfg.groundedOnly,
       language: cfg.language,
       learnStyle: cfg.learnStyle,
@@ -626,7 +629,8 @@
         autoProjects: cfg.autoProjects,
         sources: payload.sources || cfg.sources,
         maxSnippets: cfg.maxSnippets,
-        maxContextChars: cfg.maxContextChars
+        maxContextChars: cfg.maxContextChars,
+        maxContextSentences: cfg.maxContextSentences
       });
       out.snippets = Array.isArray(ctx.snippets) ? ctx.snippets : [];
       out.projectIds = Array.isArray(ctx.projectIds) ? ctx.projectIds : [];

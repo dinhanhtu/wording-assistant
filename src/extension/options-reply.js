@@ -65,6 +65,7 @@
     $('replyLength').value = cfg.replyLength;
     $('maxSnippets').value = String(cfg.maxSnippets);
     $('maxContextChars').value = String(cfg.maxContextChars);
+    $('maxContextSentences').value = String(cfg.maxContextSentences);
     $('autoProjects').checked = cfg.autoProjects;
     $('groundedOnly').checked = cfg.groundedOnly;
     $('learnStyle').checked = cfg.learnStyle;
@@ -90,6 +91,7 @@
       replyLength: $('replyLength').value,
       maxSnippets: Number($('maxSnippets').value),
       maxContextChars: Number($('maxContextChars').value),
+      maxContextSentences: Number($('maxContextSentences').value),
       autoProjects: $('autoProjects').checked,
       groundedOnly: $('groundedOnly').checked,
       learnStyle: $('learnStyle').checked,
