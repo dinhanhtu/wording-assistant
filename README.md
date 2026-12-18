@@ -43,7 +43,9 @@ npm run build
 node scripts/install-ipad.mjs --send   # writes ~/.config/reply-assistant/ipad/wording-assistant.user.js, then Taildrop to the iPad
 ```
 
-On the iPad: open the Userscripts app once and choose a folder (iCloud Drive/Userscripts); in Tailscale, open the received file and Save to Files into that folder; enable the Userscripts extension in Safari (aA menu > Manage Extensions, allow on all websites). Select text on a page: Wording / Reply / Translate appear. The file embeds the helper token, so it is written 0600 outside the repo. Pages with a strict `connect-src` CSP can block the call to the helper.
+Without Taildrop: the same command also copies the file to `ipad-share/` (git-excluded) in this repo. In the em-pi app, open a pane whose folder is this repo, then Explorer > `ipad-share` > `wording-assistant.user.js` > Download.
+
+On the iPad: open the Userscripts app once and choose a folder (iCloud Drive/Userscripts); save the file (Taildrop: Tailscale > Files > Save to Files; Explorer: Download, then move it from Downloads in Files) into that folder; enable the Userscripts extension in Safari (aA menu > Manage Extensions, allow on all websites). Select text on a page: Wording / Reply / Translate appear. The file embeds the helper token, so it is written 0600 outside the repo. Pages with a strict `connect-src` CSP can block the call to the helper.
 
 ## Android WebView
 
