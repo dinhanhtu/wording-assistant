@@ -71,8 +71,8 @@
       '.tones button{font:inherit;font-size:11px;padding:2px 8px;border-radius:999px;' +
         'border:1px solid #d0d7de;background:#f6f8fa;color:inherit;cursor:pointer}',
       '@media (prefers-color-scheme: dark){.tones button{background:#2d333b;border-color:#444c56}}',
-      '.tones button.active{background:#2f6fed;border-color:#2f6fed;color:#fff}' 
-    ].join('\n');
+      '.tones button.active{background:#2f6fed;border-color:#2f6fed;color:#fff}'
+    ].join('\n') + '\n' + W.learn.CSS;
   }
 
   function bindPopup() {
@@ -151,6 +151,7 @@
         }
         if (act === 'apply' && st.onApply) st.onApply(st.result);
         if (act === 'copy' && st.onCopy) st.onCopy(st.result);
+        if (act === 'learn' && st.onLearn) st.onLearn();
       });
       shadow.appendChild(rwCard);
       bindPopup();
@@ -365,6 +366,7 @@
       res.className = 'result';
       res.textContent = state.result;
       rwCard.appendChild(res);
+      W.learn.render(rwCard, state.learn);
     }
     if (state.tones && state.tones.length) {
       var tonesRow = document.createElement('div');
@@ -389,6 +391,13 @@
         applyBtn.className = 'apply';
         applyBtn.textContent = 'Replace';
         acts.appendChild(applyBtn);
+      }
+      if (state.onLearn) {
+        var learnBtn = document.createElement('button');
+        learnBtn.type = 'button';
+        learnBtn.setAttribute('data-act', 'learn');
+        learnBtn.textContent = W.learn.label(state.learn);
+        acts.appendChild(learnBtn);
       }
       if (state.onCopy) {
         var copyBtn = document.createElement('button');

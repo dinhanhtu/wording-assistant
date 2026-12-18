@@ -141,11 +141,19 @@
       var result = await api.rewrite(ctx.text, ctrl ? ctrl.signal : undefined, toneOverride);
       if (mySeq !== seq) return;
       var canApply = ctx.kind === 'field';
-      W.overlay.showRewrite(ctx.field || null, ctx.rect, Object.assign({}, common, {
+      var ready;
+      var learn = W.learn.controller(function (text) { return api.explain(text); }, function () {
+        if (mySeq === seq && W.overlay.getDebug().rewriteVisible) {
+          ready.learn = learn.get();
+          W.overlay.showRewrite(ctx.field || null, ctx.rect, ready);
+        }
+      });
+      ready = Object.assign({}, common, {
         status: 'ready',
         result: result,
         canApply: canApply,
         shadowMode: c.shadowMode,
+        onLearn: function () { learn.toggle(result); },
         onApply: function () {
           if (!canApply) return;
           if (ctx.field && ctx.field.isConnected) {
@@ -178,7 +186,8 @@
           current = null;
           W.overlay.clearSelection();
         }
-      }));
+      });
+      W.overlay.showRewrite(ctx.field || null, ctx.rect, ready);
     } catch (err) {
       if (mySeq !== seq) return;
       if (err && err.name === 'AbortError') return;

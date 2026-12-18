@@ -74,6 +74,8 @@
       tone: s.tone,
       refines: W.config.REFINES.slice(),
       refine: s.refine,
+      learn: s.learn.get(),
+      onLearn: function () { s.learn.toggle(s.result); },
       groundedOnly: c.groundedOnly,
       canApply: s.ctx.kind === 'field',
       shadowMode: c.shadowMode,
@@ -119,6 +121,7 @@
     var keep = !!o.keepContext;
     // A refinement reshapes the previous draft once; any other redraft starts clean, so only the chip that made this draft stays lit.
     s.refine = o.refine || '';
+    s.learn.reset();
     render(s, 'loading', '');
     try {
       var res = await api.generateReply({
@@ -158,6 +161,9 @@
       warnings: [],
       styleSamples: 0
     };
+    s.learn = W.learn.controller(function (text) { return api.explain(text); }, function () {
+      if (session === s && s.result) render(s, 'ready', '');
+    });
     run(s, {});
     api.fetchProjects().then(function (projects) {
       if (session !== s || !projects || !projects.length) return;

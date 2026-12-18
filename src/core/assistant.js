@@ -294,6 +294,9 @@
       }
       return W.model.rewriteText(String(text || '').slice(0, c.maxTextChars), c, transport, signal);
     },
+    explain: function (text, signal) {
+      return W.learn.explain(String(text || '').slice(0, cfg.maxTextChars), cfg, transport, signal);
+    },
     openSettings: function (onSave) {
       if (W.settings && W.settings.open) {
         W.settings.open(api.getConfig(), function (next) {

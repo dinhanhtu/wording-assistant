@@ -450,6 +450,136 @@
 (function (root) {
   'use strict';
   var W = root.__wording;
+  var MAX_POINTS = 4;
+
+  var SYSTEM = [
+    'You are an English coach for a Vietnamese professional. Reply with JSON only, no markdown:',
+    '{"translation": string, "points": [{"quote": string, "pattern": string, "meaning": string, "example": string}]}',
+    'translation: a natural Vietnamese translation of the whole text, keeping names, numbers, code and tone.',
+    'If the text is already Vietnamese, translate it into natural English instead and teach that English.',
+    'points: 2 to 4 grammar points or phrase patterns worth reusing that really occur in the English version.',
+    'quote: the exact English words from the text that show it.',
+    'pattern: the reusable structure with blanks, for example "I would like to + verb".',
+    'meaning: when and why a native speaker uses it, in Vietnamese, one or two sentences.',
+    'example: a NEW English sentence reusing the pattern in a real workplace or daily situation, not copied from the text.',
+    'Skip trivial grammar such as plain present tense.'
+  ].join('\n');
+
+  function buildMessages(text, cfg) {
+    var body = String(text || '').slice(0, (cfg && cfg.maxTextChars) || 4000);
+    return [{ role: 'system', content: SYSTEM }, { role: 'user', content: body }];
+  }
+
+  function str(v) { return typeof v === 'string' ? v.trim() : ''; }
+
+  function parse(raw) {
+    var s = String(raw || '');
+    var a = s.indexOf('{');
+    var b = s.lastIndexOf('}');
+    var data;
+    try { data = JSON.parse(a !== -1 && b > a ? s.slice(a, b + 1) : s); } catch (e) {
+      throw new Error('Model output is not valid JSON');
+    }
+    var points = (Array.isArray(data && data.points) ? data.points : []).map(function (p) {
+      return p && { quote: str(p.quote), pattern: str(p.pattern), meaning: str(p.meaning), example: str(p.example) };
+    }).filter(function (p) { return p && p.pattern && p.meaning; }).slice(0, MAX_POINTS);
+    var translation = str(data && data.translation);
+    if (!translation && !points.length) throw new Error('Model returned nothing to learn from');
+    return { translation: translation, points: points };
+  }
+
+  async function explain(text, cfg, transport, signal) {
+    var messages = buildMessages(text, cfg);
+    var raw = transport
+      ? await transport({ messages: messages, config: cfg, text: text, signal: signal, kind: 'learn' })
+      : await W.model.directFetch({ messages: messages, config: cfg, signal: signal });
+    return parse(raw);
+  }
+
+  // One per card session. A stale answer (new draft, dismissed card) must not repaint over the current view.
+  function controller(run, repaint) {
+    var state = null;
+    var n = 0;
+    return {
+      get: function () { return state; },
+      reset: function () { n++; state = null; },
+      // Ready hides the panel; loading ignores the click; error or nothing asks again.
+      toggle: async function (text) {
+        if (state && state.status === 'ready') { state = null; repaint(); return; }
+        if (state && state.status === 'loading') return;
+        var mine = ++n;
+        state = { status: 'loading' };
+        repaint();
+        try {
+          var data = await run(text);
+          if (mine !== n) return;
+          state = { status: 'ready', data: data };
+        } catch (err) {
+          if (mine !== n) return;
+          state = { status: 'error', error: String((err && err.message) || err) };
+        }
+        repaint();
+      }
+    };
+  }
+
+  function label(state) { return state && state.status === 'ready' ? 'Hide learn' : 'Learn'; }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  function render(parent, state) {
+    if (!state) return;
+    var box = el('div', 'ln');
+    if (state.status === 'loading') {
+      box.appendChild(el('div', 'ln-wait', 'Translating and explaining...'));
+    } else if (state.status === 'error') {
+      box.appendChild(el('div', 'ln-err', state.error));
+    } else {
+      var d = state.data;
+      if (d.translation) {
+        box.appendChild(el('div', 'ln-title', 'Translation'));
+        box.appendChild(el('div', 'ln-tr', d.translation));
+      }
+      if (d.points.length) box.appendChild(el('div', 'ln-title', 'Grammar to reuse'));
+      d.points.forEach(function (p) {
+        var row = el('div', 'ln-pt');
+        if (p.quote) row.appendChild(el('div', 'ln-quote', '\u201c' + p.quote + '\u201d'));
+        row.appendChild(el('div', 'ln-pattern', p.pattern));
+        row.appendChild(el('div', 'ln-meaning', p.meaning));
+        if (p.example) row.appendChild(el('div', 'ln-example', 'e.g. ' + p.example));
+        box.appendChild(row);
+      });
+    }
+    parent.appendChild(box);
+  }
+
+  // Shared by the Reply and rewrite cards, which live in one shadow root.
+  var CSS = [
+    '.ln{margin-top:9px;padding-top:7px;border-top:1px solid rgba(128,128,128,.25);font-size:12px;line-height:1.45}',
+    '.ln-title{font-size:10px;text-transform:uppercase;letter-spacing:.04em;opacity:.6;margin:6px 0 3px}',
+    '.ln-tr,.ln-meaning,.ln-example,.ln-pattern,.ln-quote{white-space:pre-wrap;word-break:break-word;user-select:text}',
+    '.ln-pt{margin-bottom:7px;padding-left:7px;border-left:2px solid #2f6fed}',
+    '.ln-quote{opacity:.65;font-style:italic}',
+    '.ln-pattern{font-weight:600}',
+    '.ln-example{opacity:.85}',
+    '.ln-wait{opacity:.75}',
+    '.ln-err{color:#d00;white-space:pre-wrap;word-break:break-word}'
+  ].join('\n');
+
+  W.learn = {
+    buildMessages: buildMessages, parse: parse, explain: explain,
+    controller: controller, label: label, render: render, CSS: CSS
+  };
+})(globalThis);
+
+(function (root) {
+  'use strict';
+  var W = root.__wording;
 
   // Local-only writing-style profile. It is built from plain counters and a few
   // short redacted examples; no model is involved and nothing here touches the
@@ -1341,8 +1471,8 @@
       '.tones button{font:inherit;font-size:11px;padding:2px 8px;border-radius:999px;' +
         'border:1px solid #d0d7de;background:#f6f8fa;color:inherit;cursor:pointer}',
       '@media (prefers-color-scheme: dark){.tones button{background:#2d333b;border-color:#444c56}}',
-      '.tones button.active{background:#2f6fed;border-color:#2f6fed;color:#fff}' 
-    ].join('\n');
+      '.tones button.active{background:#2f6fed;border-color:#2f6fed;color:#fff}'
+    ].join('\n') + '\n' + W.learn.CSS;
   }
 
   function bindPopup() {
@@ -1421,6 +1551,7 @@
         }
         if (act === 'apply' && st.onApply) st.onApply(st.result);
         if (act === 'copy' && st.onCopy) st.onCopy(st.result);
+        if (act === 'learn' && st.onLearn) st.onLearn();
       });
       shadow.appendChild(rwCard);
       bindPopup();
@@ -1635,6 +1766,7 @@
       res.className = 'result';
       res.textContent = state.result;
       rwCard.appendChild(res);
+      W.learn.render(rwCard, state.learn);
     }
     if (state.tones && state.tones.length) {
       var tonesRow = document.createElement('div');
@@ -1659,6 +1791,13 @@
         applyBtn.className = 'apply';
         applyBtn.textContent = 'Replace';
         acts.appendChild(applyBtn);
+      }
+      if (state.onLearn) {
+        var learnBtn = document.createElement('button');
+        learnBtn.type = 'button';
+        learnBtn.setAttribute('data-act', 'learn');
+        learnBtn.textContent = W.learn.label(state.learn);
+        acts.appendChild(learnBtn);
       }
       if (state.onCopy) {
         var copyBtn = document.createElement('button');
@@ -1803,6 +1942,7 @@
     else if (act === 'apply' && state.onApply) state.onApply(state.result);
     else if (act === 'copy' && state.onCopy) state.onCopy(state.result);
     else if (act === 'regen' && state.onRegenerate) state.onRegenerate();
+    else if (act === 'learn' && state.onLearn) state.onLearn();
   }
 
   function ensure(field, mode) {
@@ -1878,6 +2018,7 @@
     } else {
       card.appendChild(el('div', 'result', s.result || ''));
       if (s.missing) card.appendChild(el('div', 'missing', 'Missing info: ' + s.missing));
+      W.learn.render(card, s.learn);
     }
     (s.warnings || []).forEach(function (w) { card.appendChild(el('div', 'warn', w)); });
     if (s.status === 'ready') {
@@ -1902,6 +2043,7 @@
     if (s.status === 'ready') {
       if (s.canApply) acts.appendChild(button('apply', 'Replace', 'data-act', 'apply'));
       acts.appendChild(button('copy', 'Copy', 'data-act', 'copy'));
+      if (s.onLearn) acts.appendChild(button('', W.learn.label(s.learn), 'data-act', 'learn'));
       if (s.onRegenerate) acts.appendChild(button('', 'Regenerate', 'data-act', 'regen'));
     }
     acts.appendChild(button('', 'Dismiss', 'data-act', 'dismiss'));
@@ -2011,6 +2153,8 @@
       tone: s.tone,
       refines: W.config.REFINES.slice(),
       refine: s.refine,
+      learn: s.learn.get(),
+      onLearn: function () { s.learn.toggle(s.result); },
       groundedOnly: c.groundedOnly,
       canApply: s.ctx.kind === 'field',
       shadowMode: c.shadowMode,
@@ -2056,6 +2200,7 @@
     var keep = !!o.keepContext;
     // A refinement reshapes the previous draft once; any other redraft starts clean, so only the chip that made this draft stays lit.
     s.refine = o.refine || '';
+    s.learn.reset();
     render(s, 'loading', '');
     try {
       var res = await api.generateReply({
@@ -2095,6 +2240,9 @@
       warnings: [],
       styleSamples: 0
     };
+    s.learn = W.learn.controller(function (text) { return api.explain(text); }, function () {
+      if (session === s && s.result) render(s, 'ready', '');
+    });
     run(s, {});
     api.fetchProjects().then(function (projects) {
       if (session !== s || !projects || !projects.length) return;
@@ -2251,11 +2399,19 @@
       var result = await api.rewrite(ctx.text, ctrl ? ctrl.signal : undefined, toneOverride);
       if (mySeq !== seq) return;
       var canApply = ctx.kind === 'field';
-      W.overlay.showRewrite(ctx.field || null, ctx.rect, Object.assign({}, common, {
+      var ready;
+      var learn = W.learn.controller(function (text) { return api.explain(text); }, function () {
+        if (mySeq === seq && W.overlay.getDebug().rewriteVisible) {
+          ready.learn = learn.get();
+          W.overlay.showRewrite(ctx.field || null, ctx.rect, ready);
+        }
+      });
+      ready = Object.assign({}, common, {
         status: 'ready',
         result: result,
         canApply: canApply,
         shadowMode: c.shadowMode,
+        onLearn: function () { learn.toggle(result); },
         onApply: function () {
           if (!canApply) return;
           if (ctx.field && ctx.field.isConnected) {
@@ -2288,7 +2444,8 @@
           current = null;
           W.overlay.clearSelection();
         }
-      }));
+      });
+      W.overlay.showRewrite(ctx.field || null, ctx.rect, ready);
     } catch (err) {
       if (mySeq !== seq) return;
       if (err && err.name === 'AbortError') return;
@@ -2621,6 +2778,9 @@
         c = W.config.normalizeConfig(Object.assign({}, cfg, { tone: tone }));
       }
       return W.model.rewriteText(String(text || '').slice(0, c.maxTextChars), c, transport, signal);
+    },
+    explain: function (text, signal) {
+      return W.learn.explain(String(text || '').slice(0, cfg.maxTextChars), cfg, transport, signal);
     },
     openSettings: function (onSave) {
       if (W.settings && W.settings.open) {

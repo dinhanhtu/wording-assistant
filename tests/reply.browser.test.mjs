@@ -62,6 +62,13 @@ function startServers() {
       let content = '{"issues":[]}';
       if (/Reply Assistant/.test(system)) {
         content = JSON.stringify({ reply: /\[S1\]/.test(system) ? 'Grounded draft using S1' : 'Plain draft' });
+      } else if (/English coach/.test(system)) {
+        content = JSON.stringify({
+          translation: 'Ban dich xin chao',
+          points: [{ quote: 'Could you explain', pattern: 'Could you + verb', meaning: 'Cach nho lich su.', example: 'Could you send me the file?' }]
+        });
+      } else if (/rewrites the selected sentence/.test(system)) {
+        content = JSON.stringify({ rewrite: 'Rewritten text' });
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content } }] }));
@@ -284,6 +291,52 @@ test('standalone: the refinement chip that made the draft stays lit until anothe
       return c.querySelector('.refines') && !c.querySelector('.refines button.active');
     }, null, { timeout: 8000 });
     assert.deepEqual(await lit(), []);
+  } finally {
+    await browser.close();
+    await stopServers();
+  }
+});
+
+test('standalone: Learn translates the shown text and teaches its grammar on both the Reply and rewrite cards', async () => {
+  await startServers();
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage();
+    await page.goto(pageUrl);
+    await page.addScriptTag({ path: path.join(root, 'dist/wording.js') });
+    await page.evaluate(({ base, helper }) => {
+      window.WordingAssistant.start({
+        baseUrl: base + '/v1', apiKey: 'sk-test', model: 'qwen3.6-flash',
+        replyHelperUrl: helper, replyHelperMode: false, projectIds: ['em'],
+        shadowMode: 'open', debounceMs: 50, selectionAction: true, minChars: 4
+      });
+    }, { base: mockUrl, helper: helperUrl });
+    const coachRequests = () => modelRequests.filter((r) => /English coach/.test(String(r.body.messages[0].content)));
+    modelRequests = [];
+
+    await replyToMessage(page);
+    const reply = page.locator('#wording-assistant-host .reply');
+    await reply.locator('button[data-act="learn"]').click();
+    await waitCardText(page, 'Could you + verb');
+    assert.match(await reply.textContent(), /Ban dich xin chao/);
+    assert.match(await reply.textContent(), /e\.g\. Could you send me the file\?/);
+    assert.equal(coachRequests().length, 1);
+    assert.equal(coachRequests()[0].body.messages[1].content, 'Grounded draft using S1');
+    await reply.locator('button[data-act="learn"]').click();
+    assert.doesNotMatch(await reply.textContent(), /Grammar to reuse/);
+    await dismissCard(page);
+
+    await selectPageText(page, '#msg');
+    await page.locator('#wording-assistant-host .selbtn:not(.replybtn)').click();
+    const rw = page.locator('#wording-assistant-host .rw');
+    await rw.locator('button[data-act="copy"]').waitFor({ timeout: 8000 });
+    await rw.locator('button[data-act="learn"]').click();
+    await page.waitForFunction(() => {
+      const c = document.getElementById('wording-assistant-host').shadowRoot.querySelector('.rw');
+      return c.textContent.includes('Grammar to reuse');
+    }, null, { timeout: 8000 });
+    assert.equal(coachRequests().length, 2);
+    assert.equal(coachRequests()[1].body.messages[1].content, 'Rewritten text');
   } finally {
     await browser.close();
     await stopServers();

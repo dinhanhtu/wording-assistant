@@ -87,6 +87,7 @@
     else if (act === 'apply' && state.onApply) state.onApply(state.result);
     else if (act === 'copy' && state.onCopy) state.onCopy(state.result);
     else if (act === 'regen' && state.onRegenerate) state.onRegenerate();
+    else if (act === 'learn' && state.onLearn) state.onLearn();
   }
 
   function ensure(field, mode) {
@@ -162,6 +163,7 @@
     } else {
       card.appendChild(el('div', 'result', s.result || ''));
       if (s.missing) card.appendChild(el('div', 'missing', 'Missing info: ' + s.missing));
+      W.learn.render(card, s.learn);
     }
     (s.warnings || []).forEach(function (w) { card.appendChild(el('div', 'warn', w)); });
     if (s.status === 'ready') {
@@ -186,6 +188,7 @@
     if (s.status === 'ready') {
       if (s.canApply) acts.appendChild(button('apply', 'Replace', 'data-act', 'apply'));
       acts.appendChild(button('copy', 'Copy', 'data-act', 'copy'));
+      if (s.onLearn) acts.appendChild(button('', W.learn.label(s.learn), 'data-act', 'learn'));
       if (s.onRegenerate) acts.appendChild(button('', 'Regenerate', 'data-act', 'regen'));
     }
     acts.appendChild(button('', 'Dismiss', 'data-act', 'dismiss'));
