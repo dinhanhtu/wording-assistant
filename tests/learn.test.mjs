@@ -28,10 +28,20 @@ test('parse rejects non-JSON and an answer with nothing to show', () => {
   assert.equal(L.parse('{"translation":"chỉ dịch"}').points.length, 0);
 });
 
-test('buildMessages truncates to maxTextChars and asks for Vietnamese output', () => {
+test('buildMessages truncates to maxTextChars and targets the configured language, Vietnamese by default', () => {
   const [system, user] = L.buildMessages('x'.repeat(50), { maxTextChars: 10 });
   assert.equal(user.content.length, 10);
-  assert.match(system.content, /Vietnamese/);
+  assert.match(system.content, /Vietnamese translation/);
+  const ja = L.buildMessages('hi', { learnLanguage: 'Japanese' })[0].content;
+  assert.match(ja, /Japanese translation/);
+  assert.doesNotMatch(ja, /Vietnamese/);
+});
+
+test('learnLanguage config keeps listed languages and falls back to Vietnamese otherwise', () => {
+  const W = globalThis.__wording;
+  assert.equal(W.config.normalizeConfig({}).learnLanguage, 'Vietnamese');
+  assert.equal(W.config.normalizeConfig({ learnLanguage: 'Korean' }).learnLanguage, 'Korean');
+  assert.equal(W.config.normalizeConfig({ learnLanguage: 'Klingon' }).learnLanguage, 'Vietnamese');
 });
 
 test('controller: ready toggles off, error retries, loading ignores a second click', async () => {

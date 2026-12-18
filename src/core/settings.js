@@ -117,6 +117,16 @@
     row2.appendChild(field('Tone', tone));
     card.appendChild(row2);
 
+    var learnLang = document.createElement('select');
+    W.config.LEARN_LANGUAGES.forEach(function (l) {
+      var o = document.createElement('option');
+      o.value = l;
+      o.textContent = l;
+      if (l === cfg.learnLanguage) o.selected = true;
+      learnLang.appendChild(o);
+    });
+    card.appendChild(field('Learn: translate into', learnLang, 'Language for the Learn button translation and explanations'));
+
     var debounce = el('input');
     debounce.type = 'number';
     debounce.min = '50';
@@ -162,6 +172,7 @@
         replyHelperUrl: helperUrl.value,
         replyHelperToken: helperToken.value,
         learnStyle: learn.input.checked,
+        learnLanguage: learnLang.value,
         // Reply options this panel does not show must survive a save.
         replyHelperMode: cfg.replyHelperMode,
         replyTone: cfg.replyTone,

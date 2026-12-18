@@ -68,6 +68,7 @@
     $('autoProjects').checked = cfg.autoProjects;
     $('groundedOnly').checked = cfg.groundedOnly;
     $('learnStyle').checked = cfg.learnStyle;
+    $('learnLanguage').value = cfg.learnLanguage;
     picked = (cfg.projectIds || []).slice();
     document.querySelectorAll('.src').forEach(function (cb) { cb.checked = !!cfg.sources[cb.value]; });
     renderProjects();
@@ -92,6 +93,7 @@
       autoProjects: $('autoProjects').checked,
       groundedOnly: $('groundedOnly').checked,
       learnStyle: $('learnStyle').checked,
+      learnLanguage: $('learnLanguage').value,
       sources: sources,
       projectIds: ids
     };
@@ -100,6 +102,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     fillSelect('replyTone', cfgMod.REPLY_TONES);
     fillSelect('replyLength', cfgMod.LENGTHS);
+    fillSelect('learnLanguage', cfgMod.LEARN_LANGUAGES);
     cfgMod.SOURCE_KEYS.forEach(function (k) { checkbox($('sourceBoxes'), k, k, true, 'src'); });
     $('loadProjects').addEventListener('click', loadProjects);
     $('clearStyle').addEventListener('click', function () {

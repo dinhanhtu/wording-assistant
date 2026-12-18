@@ -3,22 +3,25 @@
   var W = root.__wording;
   var MAX_POINTS = 4;
 
-  var SYSTEM = [
-    'You are an English coach for a Vietnamese professional. Reply with JSON only, no markdown:',
-    '{"translation": string, "points": [{"quote": string, "pattern": string, "meaning": string, "example": string}]}',
-    'translation: a natural Vietnamese translation of the whole text, keeping names, numbers, code and tone.',
-    'If the text is already Vietnamese, translate it into natural English instead and teach that English.',
-    'points: 2 to 4 grammar points or phrase patterns worth reusing that really occur in the English version.',
-    'quote: the exact English words from the text that show it.',
-    'pattern: the reusable structure with blanks, for example "I would like to + verb".',
-    'meaning: when and why a native speaker uses it, in Vietnamese, one or two sentences.',
-    'example: a NEW English sentence reusing the pattern in a real workplace or daily situation, not copied from the text.',
-    'Skip trivial grammar such as plain present tense.'
-  ].join('\n');
+  function system(lang) {
+    return [
+      'You are an English coach for a ' + lang + ' speaking professional. Reply with JSON only, no markdown:',
+      '{"translation": string, "points": [{"quote": string, "pattern": string, "meaning": string, "example": string}]}',
+      'translation: a natural ' + lang + ' translation of the whole text, keeping names, numbers, code and tone.',
+      'If the text is already ' + lang + ', translate it into natural English instead and teach that English.',
+      'points: 2 to 4 grammar points or phrase patterns worth reusing that really occur in the English version.',
+      'quote: the exact English words from the text that show it.',
+      'pattern: the reusable structure with blanks, for example "I would like to + verb".',
+      'meaning: when and why a native speaker uses it, in ' + lang + ', one or two sentences.',
+      'example: a NEW English sentence reusing the pattern in a real workplace or daily situation, not copied from the text.',
+      'Skip trivial grammar such as plain present tense.'
+    ].join('\n');
+  }
 
   function buildMessages(text, cfg) {
     var body = String(text || '').slice(0, (cfg && cfg.maxTextChars) || 4000);
-    return [{ role: 'system', content: SYSTEM }, { role: 'user', content: body }];
+    var lang = (cfg && cfg.learnLanguage) || W.config.DEFAULTS.learnLanguage;
+    return [{ role: 'system', content: system(lang) }, { role: 'user', content: body }];
   }
 
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }

@@ -41,7 +41,8 @@
     maxSnippets: 8,
     maxContextChars: 6000,
     autoProjects: true,
-    learnStyle: true
+    learnStyle: true,
+    learnLanguage: 'Vietnamese'
   };
 
   var PRESETS = [
@@ -63,6 +64,7 @@
   var REWRITE_TONES = ['professional', 'simple', 'casual', 'formal', 'meeting'];
   var REPLY_TONES = ['professional', 'friendly', 'direct', 'formal', 'concise', 'empathetic', 'casual'];
   var LENGTHS = ['short', 'medium', 'detailed'];
+  var LEARN_LANGUAGES = ['Vietnamese', 'Chinese', 'Japanese', 'Korean', 'Thai', 'Indonesian', 'Spanish', 'French', 'German'];
   var REFINES = ['shorter', 'warmer', 'more-technical', 'ask-clarifying', 'bullets', 'more-formal'];
   var SOURCE_KEYS = ['rag', 'tasks', 'behaviors', 'learnings', 'features', 'architecture', 'memory'];
 
@@ -118,6 +120,7 @@
     cfg.maxContextChars = Math.min(20000, Math.max(1000, Number(cfg.maxContextChars) || DEFAULTS.maxContextChars));
     cfg.autoProjects = cfg.autoProjects !== false;
     cfg.learnStyle = cfg.learnStyle !== false;
+    cfg.learnLanguage = LEARN_LANGUAGES.indexOf(cfg.learnLanguage) !== -1 ? cfg.learnLanguage : DEFAULTS.learnLanguage;
     return cfg;
   }
 
@@ -136,6 +139,7 @@
     REWRITE_TONES: REWRITE_TONES,
     REPLY_TONES: REPLY_TONES,
     LENGTHS: LENGTHS,
+    LEARN_LANGUAGES: LEARN_LANGUAGES,
     REFINES: REFINES,
     SOURCE_KEYS: SOURCE_KEYS,
     normalizeSources: normalizeSources,
@@ -442,22 +446,25 @@
   var W = root.__wording;
   var MAX_POINTS = 4;
 
-  var SYSTEM = [
-    'You are an English coach for a Vietnamese professional. Reply with JSON only, no markdown:',
-    '{"translation": string, "points": [{"quote": string, "pattern": string, "meaning": string, "example": string}]}',
-    'translation: a natural Vietnamese translation of the whole text, keeping names, numbers, code and tone.',
-    'If the text is already Vietnamese, translate it into natural English instead and teach that English.',
-    'points: 2 to 4 grammar points or phrase patterns worth reusing that really occur in the English version.',
-    'quote: the exact English words from the text that show it.',
-    'pattern: the reusable structure with blanks, for example "I would like to + verb".',
-    'meaning: when and why a native speaker uses it, in Vietnamese, one or two sentences.',
-    'example: a NEW English sentence reusing the pattern in a real workplace or daily situation, not copied from the text.',
-    'Skip trivial grammar such as plain present tense.'
-  ].join('\n');
+  function system(lang) {
+    return [
+      'You are an English coach for a ' + lang + ' speaking professional. Reply with JSON only, no markdown:',
+      '{"translation": string, "points": [{"quote": string, "pattern": string, "meaning": string, "example": string}]}',
+      'translation: a natural ' + lang + ' translation of the whole text, keeping names, numbers, code and tone.',
+      'If the text is already ' + lang + ', translate it into natural English instead and teach that English.',
+      'points: 2 to 4 grammar points or phrase patterns worth reusing that really occur in the English version.',
+      'quote: the exact English words from the text that show it.',
+      'pattern: the reusable structure with blanks, for example "I would like to + verb".',
+      'meaning: when and why a native speaker uses it, in ' + lang + ', one or two sentences.',
+      'example: a NEW English sentence reusing the pattern in a real workplace or daily situation, not copied from the text.',
+      'Skip trivial grammar such as plain present tense.'
+    ].join('\n');
+  }
 
   function buildMessages(text, cfg) {
     var body = String(text || '').slice(0, (cfg && cfg.maxTextChars) || 4000);
-    return [{ role: 'system', content: SYSTEM }, { role: 'user', content: body }];
+    var lang = (cfg && cfg.learnLanguage) || W.config.DEFAULTS.learnLanguage;
+    return [{ role: 'system', content: system(lang) }, { role: 'user', content: body }];
   }
 
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }
@@ -2969,6 +2976,16 @@
     row2.appendChild(field('Tone', tone));
     card.appendChild(row2);
 
+    var learnLang = document.createElement('select');
+    W.config.LEARN_LANGUAGES.forEach(function (l) {
+      var o = document.createElement('option');
+      o.value = l;
+      o.textContent = l;
+      if (l === cfg.learnLanguage) o.selected = true;
+      learnLang.appendChild(o);
+    });
+    card.appendChild(field('Learn: translate into', learnLang, 'Language for the Learn button translation and explanations'));
+
     var debounce = el('input');
     debounce.type = 'number';
     debounce.min = '50';
@@ -3014,6 +3031,7 @@
         replyHelperUrl: helperUrl.value,
         replyHelperToken: helperToken.value,
         learnStyle: learn.input.checked,
+        learnLanguage: learnLang.value,
         // Reply options this panel does not show must survive a save.
         replyHelperMode: cfg.replyHelperMode,
         replyTone: cfg.replyTone,
