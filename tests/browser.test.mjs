@@ -242,10 +242,15 @@ test('webview/standalone: native bridge, settings badge and persistence', async 
     await panel.waitFor({ state: 'visible', timeout: 2000 });
     const modelInput = page.locator('#wording-settings-host input[list="wording-models"]');
     await modelInput.fill('qwen3.6-flash');
+    // The userscript has no options page, so the context limits must be editable here.
+    const sentences = page.locator('#wording-settings-host input[min="5"][max="200"]');
+    assert.equal(await sentences.inputValue(), '60');
+    await sentences.fill('25');
     await page.locator('#wording-settings-host button.primary').click();
     await page.waitForFunction(() => window.WordingAssistant.getConfig().model === 'qwen3.6-flash');
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('wording:config')));
     assert.equal(stored.model, 'qwen3.6-flash');
+    assert.equal(stored.maxContextSentences, 25);
   } finally {
     await browser.close();
     await stopServers();

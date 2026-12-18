@@ -3008,6 +3008,22 @@
     helperToken.value = cfg.replyHelperToken;
     helperToken.autocomplete = 'off';
     card.appendChild(field('Reply helper token', helperToken));
+    var row3 = el('div', 'row2');
+    var maxChars = el('input');
+    maxChars.type = 'number';
+    maxChars.min = '1000';
+    maxChars.max = '20000';
+    maxChars.step = '500';
+    maxChars.value = String(cfg.maxContextChars);
+    row3.appendChild(field('Max context characters', maxChars));
+    var maxSentences = el('input');
+    maxSentences.type = 'number';
+    maxSentences.min = '5';
+    maxSentences.max = '200';
+    maxSentences.step = '5';
+    maxSentences.value = String(cfg.maxContextSentences);
+    row3.appendChild(field('Max context sentences', maxSentences, 'Context is cut at a sentence end'));
+    card.appendChild(row3);
     var learn = checkbox('Learn my writing style for replies (stored only in this browser)', cfg.learnStyle);
     card.appendChild(learn.wrap);
     var clear = el('button', null, 'Clear style data');
@@ -3045,8 +3061,8 @@
         autoProjects: cfg.autoProjects,
         groundedOnly: cfg.groundedOnly,
         maxSnippets: cfg.maxSnippets,
-        maxContextChars: cfg.maxContextChars,
-        maxContextSentences: cfg.maxContextSentences,
+        maxContextChars: Number(maxChars.value),
+        maxContextSentences: Number(maxSentences.value),
         model: model.value,
         baseUrl: baseUrl.value,
         apiKey: apiKey.value,
