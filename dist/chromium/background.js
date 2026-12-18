@@ -736,8 +736,18 @@
     return cfgMod.normalizeConfig((res && res.wordingConfig) || {});
   }
 
+  // The options page copies the gateway URL and key into the config only when "Connect" is pressed; a config
+  // saved without that step would otherwise send no key and every model call would fail with a bare 401.
+  async function withGateway(cfg) {
+    if (cfg.authMode !== 'ompGateway' || cfg.apiKey) return cfg;
+    var res = await fetch(cfg.helperUrl.replace(/\/+$/, '') + '/config');
+    if (!res.ok) throw new Error('OAuth helper /config failed (' + res.status + ')');
+    var gw = await res.json();
+    return Object.assign({}, cfg, { baseUrl: gw.gatewayUrl || cfg.baseUrl, apiKey: gw.gatewayToken || '' });
+  }
+
   async function complete(msg) {
-    var cfg = await getConfig();
+    var cfg = await withGateway(await getConfig());
     if (!cfg.enabled && msg.type !== 'wording:test') {
       throw new Error('Wording Assistant is disabled');
     }
