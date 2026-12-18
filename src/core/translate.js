@@ -1,7 +1,8 @@
 (function (root) {
   'use strict';
   var W = root.__wording;
-  var LIVE_DELAY = 350;
+  // selection.js already waits 90 ms for the selection to settle, so this only covers a drag that pauses.
+  var LIVE_DELAY = 120;
   var CACHE_MAX = 20;
   var cache = new Map();
   var box = null;

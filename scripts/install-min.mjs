@@ -44,6 +44,8 @@ function buildUserscript(token) {
   ].join('\n');
   const injected = 'globalThis.__WORDING_CONFIG__ = ' + JSON.stringify({
     replyHelperMode: true,
+    // Min has no model endpoint or key of its own; without this Translate and wording checks dial localhost:4000.
+    completeViaHelper: true,
     replyHelperUrl: helperUrl,
     replyHelperToken: token,
     autoProjects: true,

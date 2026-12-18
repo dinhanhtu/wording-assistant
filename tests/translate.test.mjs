@@ -87,11 +87,11 @@ test('live: clearing the selection before or during the request never shows a la
   await wait(700);
   assert.deepEqual(h.calls, []);
 
-  h.delay = 200;
+  h.delay = 400;
   T.live(h.api, ctx);
-  await wait(400);
-  h.clear();
   await wait(300);
+  h.clear();
+  await wait(400);
   assert.equal(h.boxes[0].style.display, 'none');
   assert.doesNotMatch(h.boxes[0].textContent, /late text/);
 });
