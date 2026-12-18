@@ -1875,7 +1875,20 @@
     selHandler = onClick || null;
     replyHandler = onReply || null;
     translateHandler = onTranslate || null;
-    placeNear(selBtn, rect, true);
+    // The native touch callout (Copy / Look Up / Translate) and the selection handles sit right at the selection and
+    // can land on either side of it, so on touch screens the buttons dock to a screen edge instead of following it.
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      var vv = window.visualViewport;
+      var vpTop = vv ? vv.offsetTop : 0;
+      var vpH = vv ? vv.height : window.innerHeight;
+      selBtn.style.display = 'block';
+      selBtn.style.visibility = 'visible';
+      var dockTop = rect.bottom > vpTop + vpH - 110 ? vpTop + 12 : vpTop + vpH - selBtn.offsetHeight - 16;
+      selBtn.style.left = '12px';
+      selBtn.style.top = Math.round(dockTop) + 'px';
+    } else {
+      placeNear(selBtn, rect, true);
+    }
     // Extra buttons sit right of the previous one; all share the Wording button's vertical slot.
     var prev = selBtn;
     [[replyBtn, onReply], [translateBtn, onTranslate]].forEach(function (pair) {
