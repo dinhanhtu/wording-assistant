@@ -41,7 +41,8 @@
     maxSnippets: 8,
     maxContextChars: 6000,
     autoProjects: true,
-    learnStyle: true
+    learnStyle: true,
+    learnLanguage: 'Vietnamese'
   };
 
   var PRESETS = [
@@ -63,6 +64,7 @@
   var REWRITE_TONES = ['professional', 'simple', 'casual', 'formal', 'meeting'];
   var REPLY_TONES = ['professional', 'friendly', 'direct', 'formal', 'concise', 'empathetic', 'casual'];
   var LENGTHS = ['short', 'medium', 'detailed'];
+  var LEARN_LANGUAGES = ['Vietnamese', 'Chinese', 'Japanese', 'Korean', 'Thai', 'Indonesian', 'Spanish', 'French', 'German'];
   var REFINES = ['shorter', 'warmer', 'more-technical', 'ask-clarifying', 'bullets', 'more-formal'];
   var SOURCE_KEYS = ['rag', 'tasks', 'behaviors', 'learnings', 'features', 'architecture', 'memory'];
 
@@ -118,6 +120,7 @@
     cfg.maxContextChars = Math.min(20000, Math.max(1000, Number(cfg.maxContextChars) || DEFAULTS.maxContextChars));
     cfg.autoProjects = cfg.autoProjects !== false;
     cfg.learnStyle = cfg.learnStyle !== false;
+    cfg.learnLanguage = LEARN_LANGUAGES.indexOf(cfg.learnLanguage) !== -1 ? cfg.learnLanguage : DEFAULTS.learnLanguage;
     return cfg;
   }
 
@@ -136,6 +139,7 @@
     REWRITE_TONES: REWRITE_TONES,
     REPLY_TONES: REPLY_TONES,
     LENGTHS: LENGTHS,
+    LEARN_LANGUAGES: LEARN_LANGUAGES,
     REFINES: REFINES,
     SOURCE_KEYS: SOURCE_KEYS,
     normalizeSources: normalizeSources,
