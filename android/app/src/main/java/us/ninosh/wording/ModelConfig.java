@@ -8,8 +8,9 @@ import java.net.URISyntaxException;
 import java.util.Locale;
 
 /**
- * The model the user brought: an OpenAI-compatible base URL, their own key, a model name and the language to translate
- * into. It lives in this app's private storage only; nothing in the app ships a key or signs anyone in.
+ * The model the user brought, in one of two modes. Key mode: an OpenAI-compatible base URL, their own key and a model
+ * name. OAuth mode: the URL and token of the user's own PC helper (which holds the OAuth logins) and an optional model
+ * id. Plus the language to translate into. It lives in this app's private storage only; nothing in the app ships a key.
  */
 final class ModelConfig {
     private static final String PREFS = "wording";
@@ -18,31 +19,55 @@ final class ModelConfig {
     final String apiKey;
     final String model;
     final String language;
+    /** True in OAuth mode: {@code baseUrl} is the helper, {@code apiKey} its token, {@code model} optional. */
+    final boolean viaHelper;
 
-    ModelConfig(String baseUrl, String apiKey, String model, String language) {
+    ModelConfig(String baseUrl, String apiKey, String model, String language, boolean viaHelper) {
         this.baseUrl = baseUrl;
         this.apiKey = apiKey;
         this.model = model;
         this.language = language;
+        this.viaHelper = viaHelper;
     }
 
     static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /** The saved model, or null until a URL, key and model name are all set. A local model may use any key, but not none. */
+    static boolean oauthMode(Context ctx) {
+        return "oauth".equals(prefs(ctx).getString("mode", "key"));
+    }
+
+    /**
+     * The saved model of the active mode, or null until it is complete: URL, key and model name in key mode (a local
+     * model may use any key, but not none); helper URL and token in OAuth mode.
+     */
     static ModelConfig saved(Context ctx) {
         SharedPreferences p = prefs(ctx);
+        String language = p.getString("language", defaultLanguage());
+        if (oauthMode(ctx)) {
+            String url = checkUrl(p.getString("hurl", ""));
+            String token = p.getString("htoken", "").trim();
+            return url == null || token.isEmpty() ? null
+                    : new ModelConfig(url, token, p.getString("hmodel", "").trim(), language, true);
+        }
         String url = checkUrl(p.getString("url", ""));
         String key = p.getString("key", "").trim();
         String model = p.getString("model", "").trim();
         if (url == null || key.isEmpty() || model.isEmpty()) return null;
-        return new ModelConfig(url, key, model, p.getString("language", defaultLanguage()));
+        return new ModelConfig(url, key, model, language, false);
     }
 
+    /** Saves the key-mode fields and makes key mode the active one. */
     static void save(Context ctx, String url, String key, String model, String language) {
-        prefs(ctx).edit().putString("url", url.trim()).putString("key", key.trim())
+        prefs(ctx).edit().putString("mode", "key").putString("url", url.trim()).putString("key", key.trim())
                 .putString("model", model.trim()).putString("language", language.trim()).apply();
+    }
+
+    /** Saves the OAuth-mode fields and makes OAuth mode the active one. The key-mode fields are kept. */
+    static void saveOauth(Context ctx, String helperUrl, String token, String model, String language) {
+        prefs(ctx).edit().putString("mode", "oauth").putString("hurl", helperUrl.trim()).putString("htoken", token.trim())
+                .putString("hmodel", model.trim()).putString("language", language.trim()).apply();
     }
 
     static String defaultLanguage() {

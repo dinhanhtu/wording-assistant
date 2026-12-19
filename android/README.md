@@ -4,10 +4,16 @@ A standalone app, separate from em-pi. Select text in any app and pick **Wording
 improve it or draft a reply; **Replace** writes the result back when the field is editable. Optionally it reads message
 notifications and offers a quiet "Draft a reply" notification for each one that has a reply box.
 
-- **No sign-in, no Wording server, no key in the APK.** You bring any OpenAI-compatible model: a base URL such as
-  `https://api.openai.com/v1`, your own key and a model name (OpenAI, OpenRouter, Groq, a local Ollama…). The key is kept
-  in the app's private storage (backups are off) and is sent only to that URL. Plain `http://` is accepted only for a
-  model on the phone or the user's own network (loopback, private ranges, Tailscale, `.local`).
+- **No Wording account, no Wording server, no key in the APK.** You bring the model, in one of two modes:
+  - **My API key:** any OpenAI-compatible model: a base URL such as `https://api.openai.com/v1`, your own key and a
+    model name (OpenAI, OpenRouter, Groq, a local Ollama…). The key is kept in the app's private storage (backups are
+    off) and is sent only to that URL.
+  - **OAuth (my PC):** the address and token of your own `companion/reply-helper.mjs` (reachable over Tailscale). **Sign
+    in…** lists its providers (Claude, Gemini, Alibaba), opens the login page on the phone and relays the code back; the
+    OAuth sign-in itself lives on the PC and the app holds no OAuth credential. **Pick model…** chooses from the PC's
+    models. This mode needs that helper running; without it, use the key mode.
+  Plain `http://` is accepted only for a model or helper on the phone or the user's own network (loopback, private
+  ranges, Tailscale, `.local`).
 - **Reply drafts are opt-in twice:** the switch in the app, and Android's own "Notification access". A message's text is
   sent to your model only when you tap the offer; nothing reaches the chat app until you tap **Send**, which fires that
   app's own reply button.

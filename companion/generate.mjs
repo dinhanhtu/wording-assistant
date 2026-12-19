@@ -48,15 +48,23 @@ async function callModel(cfg, messages, temperature = 0.25) {
 const MAX_COMPLETE_MESSAGES = 20;
 const MAX_COMPLETE_CHARS = 60000;
 
-// Wording checks and rewrites from a device that cannot reach the model itself (the phone). Only the messages
-// come from the caller: the endpoint, key and model stay the helper's, so a token holder cannot aim it elsewhere.
+// Wording checks and rewrites from a device that cannot reach the model itself (the phone). The caller sends the
+// messages and may name a model; the endpoint and key stay the helper's, so a token holder cannot aim it elsewhere.
+const MODEL_ID = /^[A-Za-z0-9._:/-]{1,100}$/;
+
 export async function handleComplete(payload) {
   const messages = payload && payload.messages;
   const valid = Array.isArray(messages) && messages.length > 0 && messages.length <= MAX_COMPLETE_MESSAGES &&
     messages.every((m) => m && ['system', 'user', 'assistant'].includes(m.role) && typeof m.content === 'string');
   if (!valid) throw new Error('messages must be a short list of {role, content} strings');
   if (messages.reduce((n, m) => n + m.content.length, 0) > MAX_COMPLETE_CHARS) throw new Error('messages too long');
-  const content = await callModel(modelSettings({}), messages.map((m) => ({ role: m.role, content: m.content })), 0.2);
+  const requested = payload.model;
+  if (requested !== undefined && requested !== '' && !(typeof requested === 'string' && MODEL_ID.test(requested))) {
+    throw new Error('model must be a plain model id');
+  }
+  const settings = modelSettings({});
+  if (requested) settings.model = requested;
+  const content = await callModel(settings, messages.map((m) => ({ role: m.role, content: m.content })), 0.2);
   return { content };
 }
 

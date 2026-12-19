@@ -3,7 +3,28 @@
     <string name="app_name">Wording</string>
     <string name="channel_drafts">Reply drafts</string>
 
-    <string name="intro">Translate, improve or answer text in any app: select it and choose Wording. Use any OpenAI-compatible model with your own key (OpenAI, OpenRouter, Groq, a local Ollama). There is no account and no Wording server.</string>
+    <string name="intro">Translate, improve or answer text in any app: select it and choose Wording. Use your own API key for any OpenAI-compatible model (OpenAI, OpenRouter, Groq, a local Ollama), or your own PC\'s OAuth sign-ins. There is no Wording account and no Wording server.</string>
+    <string name="mode_key">My API key</string>
+    <string name="mode_oauth">OAuth (my PC)</string>
+    <string name="oauth_intro">Sign in with OAuth (Claude, Gemini, Alibaba…) through the Wording helper running on your own PC. The sign-ins stay on that PC; this phone keeps only the helper\'s address and token.</string>
+    <string name="helper_url_hint">Helper address, e.g. https://my-pc.tailnet.ts.net:9322</string>
+    <string name="helper_token_hint">Helper token</string>
+    <string name="helper_model_hint">Model id (empty: the PC\'s default)</string>
+    <string name="sign_in">Sign in…</string>
+    <string name="pick_model">Pick model…</string>
+    <string name="needs_token">Enter the helper token first.</string>
+    <string name="providers_title">Sign in with</string>
+    <string name="provider_in">✓ %1$s (signed in)</string>
+    <string name="provider_out">%1$s — sign in</string>
+    <string name="models_title">Model</string>
+    <string name="model_default">(the PC\'s default)</string>
+    <string name="login_title">Sign in on your PC</string>
+    <string name="login_wait">Waiting for the sign-in page…</string>
+    <string name="login_open">Open page</string>
+    <string name="login_cancel">Cancel</string>
+    <string name="login_answer_hint">Code or answer, if asked</string>
+    <string name="login_done">Signed in.</string>
+    <string name="login_cancelled">Sign-in cancelled.</string>
     <string name="url_hint">Base URL, e.g. https://api.openai.com/v1</string>
     <string name="key_hint">API key</string>
     <string name="model_hint">Model name</string>
@@ -12,9 +33,11 @@
     <string name="test">Save and test</string>
     <string name="saved">Saved.</string>
     <string name="incomplete">Saved, but the key and the model name are both needed.</string>
+    <string name="incomplete_oauth">Saved, but the helper address and token are both needed.</string>
     <string name="bad_url">Use an https:// address. Plain http:// is only accepted for a model on this phone or your own network.</string>
     <string name="test_ok">The model answered: %1$s</string>
     <string name="privacy">The key stays on this phone and is sent only to the address above. Text you act on is sent to that model, and nowhere else.</string>
+    <string name="privacy_oauth">The helper token stays on this phone and is sent only to your helper above. Text you act on goes through it to the model you signed in to on your PC, and nowhere else.</string>
 
     <string name="drafts_switch">Offer reply drafts for messages</string>
     <string name="access_on">Notification access: on</string>

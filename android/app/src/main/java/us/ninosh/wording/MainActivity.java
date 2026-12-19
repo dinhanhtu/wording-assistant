@@ -9,9 +9,10 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -19,48 +20,75 @@ import android.widget.Toast;
 
 import java.io.IOException;
 
-/** Settings: the model the user brings, a test button, and the opt-in for reply drafts. There is no sign-in. */
+/**
+ * Settings: the model the user brings (their own key, or their own PC's OAuth sign-ins), a test button, and the opt-in
+ * for reply drafts. There is no Wording account.
+ */
 public final class MainActivity extends Activity {
+    private LinearLayout keyBox;
+    private OAuthPanel oauth;
+    private RadioButton oauthMode;
     private EditText url;
     private EditText key;
     private EditText model;
     private EditText language;
     private TextView status;
+    private TextView privacy;
     private TextView access;
     private Switch drafts;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        ModelConfig saved = ModelConfig.saved(this);
+        android.content.SharedPreferences p = ModelConfig.prefs(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(16);
+        int pad = Ui.dp(this, 16);
         root.setPadding(pad, pad, pad, pad);
 
-        root.addView(text(R.string.intro));
-        url = field(root, R.string.url_hint, ModelConfig.prefs(this).getString("url", ""), InputType.TYPE_TEXT_VARIATION_URI);
-        key = field(root, R.string.key_hint, ModelConfig.prefs(this).getString("key", ""), InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        model = field(root, R.string.model_hint, ModelConfig.prefs(this).getString("model", ""), InputType.TYPE_CLASS_TEXT);
-        language = field(root, R.string.language_hint,
-                saved != null ? saved.language : ModelConfig.prefs(this).getString("language", ModelConfig.defaultLanguage()), InputType.TYPE_CLASS_TEXT);
+        root.addView(Ui.text(this, R.string.intro));
+        RadioGroup modes = new RadioGroup(this);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        RadioButton keyMode = new RadioButton(this);
+        keyMode.setText(R.string.mode_key);
+        keyMode.setId(View.generateViewId());
+        oauthMode = new RadioButton(this);
+        oauthMode.setText(R.string.mode_oauth);
+        oauthMode.setId(View.generateViewId());
+        modes.addView(keyMode);
+        modes.addView(oauthMode);
+        root.addView(modes);
+
+        keyBox = new LinearLayout(this);
+        keyBox.setOrientation(LinearLayout.VERTICAL);
+        url = Ui.field(this, keyBox, R.string.url_hint, p.getString("url", ""), InputType.TYPE_TEXT_VARIATION_URI);
+        key = Ui.field(this, keyBox, R.string.key_hint, p.getString("key", ""), InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        model = Ui.field(this, keyBox, R.string.model_hint, p.getString("model", ""), InputType.TYPE_CLASS_TEXT);
+        root.addView(keyBox);
+        oauth = new OAuthPanel(this);
+        root.addView(oauth);
+        language = Ui.field(this, root, R.string.language_hint, p.getString("language", ModelConfig.defaultLanguage()), InputType.TYPE_CLASS_TEXT);
 
         LinearLayout buttons = new LinearLayout(this);
-        buttons.addView(button(R.string.save, this::save));
-        buttons.addView(button(R.string.test, this::test));
+        buttons.addView(Ui.button(this, R.string.save, this::save));
+        buttons.addView(Ui.button(this, R.string.test, this::test));
         root.addView(buttons);
-        status = text(0);
+        status = Ui.text(this, 0);
         root.addView(status);
+        privacy = Ui.text(this, 0);
+        root.addView(privacy);
 
-        root.addView(text(R.string.privacy));
+        modes.setOnCheckedChangeListener((g, id) -> showMode(id == oauthMode.getId()));
+        modes.check(ModelConfig.oauthMode(this) ? oauthMode.getId() : keyMode.getId());
+
         drafts = new Switch(this);
         drafts.setText(R.string.drafts_switch);
-        drafts.setChecked(ModelConfig.prefs(this).getBoolean(MessageListener.KEY_DRAFTS, false));
+        drafts.setChecked(p.getBoolean(MessageListener.KEY_DRAFTS, false));
         drafts.setOnCheckedChangeListener((b, on) -> setDrafts(on));
         root.addView(drafts);
-        access = text(0);
+        access = Ui.text(this, 0);
         root.addView(access);
-        root.addView(button(R.string.open_access, () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+        root.addView(Ui.button(this, R.string.open_access, () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(root);
@@ -73,15 +101,28 @@ public final class MainActivity extends Activity {
         access.setText(MessageListener.granted(this) ? R.string.access_on : R.string.access_off);
     }
 
+    private void showMode(boolean viaOauth) {
+        keyBox.setVisibility(viaOauth ? View.GONE : View.VISIBLE);
+        oauth.setVisibility(viaOauth ? View.VISIBLE : View.GONE);
+        privacy.setText(viaOauth ? R.string.privacy_oauth : R.string.privacy);
+        status.setText("");
+    }
+
     private boolean save() {
-        String checked = ModelConfig.checkUrl(url.getText().toString());
+        boolean viaOauth = oauthMode.isChecked();
+        String checked = ModelConfig.checkUrl(viaOauth ? oauth.helperUrl() : url.getText().toString());
         if (checked == null) {
             status.setText(R.string.bad_url);
             return false;
         }
-        ModelConfig.save(this, checked, key.getText().toString(), model.getText().toString(), language.getText().toString());
-        status.setText(ModelConfig.saved(this) == null ? getString(R.string.incomplete) : getString(R.string.saved));
-        return ModelConfig.saved(this) != null;
+        if (viaOauth) {
+            ModelConfig.saveOauth(this, checked, oauth.helperToken(), oauth.modelId(), language.getText().toString());
+        } else {
+            ModelConfig.save(this, checked, key.getText().toString(), model.getText().toString(), language.getText().toString());
+        }
+        boolean complete = ModelConfig.saved(this) != null;
+        status.setText(complete ? R.string.saved : viaOauth ? R.string.incomplete_oauth : R.string.incomplete);
+        return complete;
     }
 
     private void test() {
@@ -119,34 +160,5 @@ public final class MainActivity extends Activity {
                     .setNegativeButton(R.string.later, null)
                     .show();
         }
-    }
-
-    private EditText field(LinearLayout parent, int hint, String value, int type) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setText(value);
-        e.setSingleLine();
-        e.setInputType(InputType.TYPE_CLASS_TEXT | type);
-        parent.addView(e);
-        return e;
-    }
-
-    private TextView text(int res) {
-        TextView t = new TextView(this);
-        if (res != 0) t.setText(res);
-        t.setPadding(0, dp(8), 0, dp(8));
-        return t;
-    }
-
-    private Button button(int label, Runnable onTap) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener((View v) -> onTap.run());
-        return b;
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density);
     }
 }

@@ -11,7 +11,7 @@ process.env.HOME = home;
 process.env.REPLY_HELPER_TOKEN = 'tok-complete';
 process.env.REPLY_MODEL_TOKEN = 'model-key';
 
-test('/complete is token-gated behind a proxy and cannot redirect the model call', async (t) => {
+test('/complete is token-gated behind a proxy; it takes a model id but cannot redirect the call', async (t) => {
   const seen = [];
   const model = http.createServer((req, res) => {
     let body = '';
@@ -44,13 +44,17 @@ test('/complete is token-gated behind a proxy and cannot redirect the model call
   assert.equal(seen.length, 0);
 
   const ok = await post({ 'X-Forwarded-For': '100.74.53.61', 'X-Reply-Token': 'tok-complete' },
-    { ...ask, baseUrl: 'http://evil.example/v1', apiKey: 'stolen', model: 'other' });
+    { ...ask, baseUrl: 'http://evil.example/v1', apiKey: 'stolen', model: 'anthropic/claude-sonnet' });
   assert.equal(ok.status, 200);
   assert.deepEqual(await ok.json(), { content: 'pong' });
   assert.equal(seen.length, 1);
   assert.equal(seen[0].auth, 'Bearer model-key');
-  assert.notEqual(seen[0].body.model, 'other');
+  assert.equal(seen[0].body.model, 'anthropic/claude-sonnet');
   assert.deepEqual(seen[0].body.messages, ask.messages);
+
+  const oddModel = await post({ 'X-Reply-Token': 'tok-complete' }, { ...ask, model: 'x"\nHost: evil' });
+  assert.equal(oddModel.status, 400);
+  assert.equal(seen.length, 1);
 
   const bad = await post({ 'X-Reply-Token': 'tok-complete' }, { messages: [{ role: 'tool', content: 'x' }] });
   assert.equal(bad.status, 400);

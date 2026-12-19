@@ -48,6 +48,33 @@ public class ModelClientTest {
         assertFailure(200, "not json", "unexpected");
     }
 
+    @Test
+    public void theHelperRequestNamesAModelOnlyWhenOneIsChosen() throws Exception {
+        JSONObject plain = new JSONObject(ModelClient.helperRequest("", "be brief", "hello"));
+        assertTrue(!plain.has("model"));
+        assertTrue(!plain.has("apiKey") && !plain.has("baseUrl"));
+        assertEquals("hello", plain.getJSONArray("messages").getJSONObject(1).getString("content"));
+        assertEquals("anthropic/claude-sonnet", new JSONObject(ModelClient.helperRequest("anthropic/claude-sonnet", "s", "u")).getString("model"));
+    }
+
+    @Test
+    public void parsesTheHelperAnswerAndItsErrors() throws Exception {
+        assertEquals("Hola", ModelClient.parseHelper(200, "{\"content\":\" Hola\\n\"}"));
+        assertHelperFailure(401, "{\"error\":\"unauthorized\"}", "unauthorized");
+        assertHelperFailure(400, "{\"error\":\"model must be a plain model id\"}", "plain model id");
+        assertHelperFailure(502, "<html>", "502");
+        assertHelperFailure(200, "{\"content\":\"\"}", "nothing");
+    }
+
+    private static void assertHelperFailure(int status, String json, String expected) {
+        try {
+            ModelClient.parseHelper(status, json);
+            fail("expected a failure");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains(expected));
+        }
+    }
+
     private static void assertFailure(int status, String json, String expected) {
         try {
             ModelClient.parse(status, json);
