@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wording</string>
+    <string name="channel_drafts">Reply drafts</string>
+
+    <string name="intro">Translate, improve or answer text in any app: select it and choose Wording. Use any OpenAI-compatible model with your own key (OpenAI, OpenRouter, Groq, a local Ollama). There is no account and no Wording server.</string>
+    <string name="url_hint">Base URL, e.g. https://api.openai.com/v1</string>
+    <string name="key_hint">API key</string>
+    <string name="model_hint">Model name</string>
+    <string name="language_hint">Translate into</string>
+    <string name="save">Save</string>
+    <string name="test">Save and test</string>
+    <string name="saved">Saved.</string>
+    <string name="incomplete">Saved, but the key and the model name are both needed.</string>
+    <string name="bad_url">Use an https:// address. Plain http:// is only accepted for a model on this phone or your own network.</string>
+    <string name="test_ok">The model answered: %1$s</string>
+    <string name="privacy">The key stays on this phone and is sent only to the address above. Text you act on is sent to that model, and nowhere else.</string>
+
+    <string name="drafts_switch">Offer reply drafts for messages</string>
+    <string name="access_on">Notification access: on</string>
+    <string name="access_off">Notification access: off. Drafts need it.</string>
+    <string name="open_access">Open notification access</string>
+    <string name="access_title">Allow notification access?</string>
+    <string name="access_body">Wording reads message notifications only to offer a quiet “Draft a reply” notification. A message goes to your model only when you tap that offer, and nothing is sent to the chat app until you tap Send. If the switch is greyed out, open this app\'s info page, choose the menu (three dots) and “Allow restricted settings”, then try again.</string>
+    <string name="later">Later</string>
+
+    <string name="no_model">Set a model in Wording first.</string>
+    <string name="no_text">No text to work on.</string>
+    <string name="translate">Translate</string>
+    <string name="improve">Improve</string>
+    <string name="reply">Reply</string>
+    <string name="copy">Copy</string>
+    <string name="replace">Replace</string>
+    <string name="send">Send</string>
+    <string name="working">Working…</string>
+    <string name="failed">Failed: %1$s</string>
+    <string name="copied">Copied</string>
+    <string name="sent">Reply sent</string>
+    <string name="send_failed">Could not send: the conversation has moved on.</string>
+    <string name="draft_offer">Draft a reply with Wording</string>
+</resources>
