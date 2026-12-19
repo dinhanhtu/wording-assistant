@@ -46,6 +46,7 @@ final class OAuthPanel extends LinearLayout {
         row.addView(Ui.button(act, R.string.sign_in, this::providers));
         row.addView(Ui.button(act, R.string.pick_model, this::models));
         addView(row);
+        addView(Ui.button(act, R.string.access_login, this::accessLogin));
         note = Ui.text(act, 0);
         addView(note);
     }
@@ -68,11 +69,24 @@ final class OAuthPanel extends LinearLayout {
             note.setText(R.string.bad_url);
             return null;
         }
-        if (helperToken().trim().isEmpty()) {
+        String access = ModelConfig.accessFor(act, checked);
+        if (helperToken().trim().isEmpty() && access.isEmpty()) {
             note.setText(R.string.needs_token);
             return null;
         }
-        return new HelperApi(checked, helperToken().trim());
+        return new HelperApi(checked, helperToken().trim(), access);
+    }
+
+    private void accessLogin() {
+        String checked = ModelConfig.checkUrl(helperUrl());
+        if (checked == null) {
+            note.setText(R.string.bad_url);
+            return;
+        }
+        AccessLogin.show(act, checked, jwt -> {
+            ModelConfig.saveAccess(act, checked, jwt);
+            note.setText(R.string.access_login_done);
+        });
     }
 
     private void providers() {

@@ -17,11 +17,11 @@ final class ModelClient {
 
     static String complete(ModelConfig cfg, String system, String user) throws IOException {
         if (cfg.viaHelper) {
-            Http r = Http.call(cfg.baseUrl + "/complete", "X-Reply-Token", cfg.apiKey,
+            Http r = Http.call(cfg.baseUrl + "/complete", HelperAuth.headers(cfg.apiKey, cfg.access),
                     helperRequest(cfg.model, system, user), READ_TIMEOUT_MS);
             return parseHelper(r.status, r.body);
         }
-        Http r = Http.call(cfg.baseUrl + "/chat/completions", "Authorization", "Bearer " + cfg.apiKey,
+        Http r = Http.call(cfg.baseUrl + "/chat/completions", new String[] {"Authorization", "Bearer " + cfg.apiKey},
                 request(cfg.model, system, user), READ_TIMEOUT_MS);
         return parse(r.status, r.body);
     }
@@ -68,6 +68,7 @@ final class ModelClient {
 
     /** The text from a helper answer {@code {content}}; its own message when it refused. */
     static String parseHelper(int status, String json) throws IOException {
+        if (HelperAuth.loginRedirect(status)) throw new IOException(HelperAuth.LOGIN_NEEDED);
         try {
             JSONObject o = new JSONObject(json);
             if (status >= 400) throw new IOException(errorText(o, status));
@@ -75,6 +76,7 @@ final class ModelClient {
             if (content.isEmpty()) throw new IOException("the model returned nothing");
             return content;
         } catch (JSONException e) {
+            if (status == 401 || status == 403) throw new IOException(HelperAuth.LOGIN_NEEDED); // Access's own page
             throw new IOException(status >= 400 ? "the helper answered " + status : "the helper sent something unexpected");
         }
     }

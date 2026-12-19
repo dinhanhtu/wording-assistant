@@ -12,7 +12,10 @@
     <string name="helper_model_hint">Model id (empty: the PC\'s default)</string>
     <string name="sign_in">Sign in…</string>
     <string name="pick_model">Pick model…</string>
-    <string name="needs_token">Enter the helper token first.</string>
+    <string name="needs_token">Enter the helper token, or use Cloudflare login.</string>
+    <string name="access_login">Cloudflare login…</string>
+    <string name="access_login_title">Sign in to your helper</string>
+    <string name="access_login_done">Signed in with Cloudflare. You can leave the token empty.</string>
     <string name="providers_title">Sign in with</string>
     <string name="provider_in">✓ %1$s (signed in)</string>
     <string name="provider_out">%1$s — sign in</string>
@@ -33,7 +36,7 @@
     <string name="test">Save and test</string>
     <string name="saved">Saved.</string>
     <string name="incomplete">Saved, but the key and the model name are both needed.</string>
-    <string name="incomplete_oauth">Saved, but the helper address and token are both needed.</string>
+    <string name="incomplete_oauth">Saved, but the helper needs an address and either its token or a Cloudflare login.</string>
     <string name="bad_url">Use an https:// address. Plain http:// is only accepted for a model on this phone or your own network.</string>
     <string name="test_ok">The model answered: %1$s</string>
     <string name="privacy">The key stays on this phone and is sent only to the address above. Text you act on is sent to that model, and nowhere else.</string>

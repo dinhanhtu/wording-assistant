@@ -21,13 +21,16 @@ final class ModelConfig {
     final String language;
     /** True in OAuth mode: {@code baseUrl} is the helper, {@code apiKey} its token, {@code model} optional. */
     final boolean viaHelper;
+    /** OAuth mode only: the Cloudflare Access login for the helper, or empty. */
+    final String access;
 
-    ModelConfig(String baseUrl, String apiKey, String model, String language, boolean viaHelper) {
+    ModelConfig(String baseUrl, String apiKey, String model, String language, boolean viaHelper, String access) {
         this.baseUrl = baseUrl;
         this.apiKey = apiKey;
         this.model = model;
         this.language = language;
         this.viaHelper = viaHelper;
+        this.access = access;
     }
 
     static SharedPreferences prefs(Context ctx) {
@@ -48,14 +51,15 @@ final class ModelConfig {
         if (oauthMode(ctx)) {
             String url = checkUrl(p.getString("hurl", ""));
             String token = p.getString("htoken", "").trim();
-            return url == null || token.isEmpty() ? null
-                    : new ModelConfig(url, token, p.getString("hmodel", "").trim(), language, true);
+            String access = url == null ? "" : accessFor(ctx, url);
+            return url == null || (token.isEmpty() && access.isEmpty()) ? null
+                    : new ModelConfig(url, token, p.getString("hmodel", "").trim(), language, true, access);
         }
         String url = checkUrl(p.getString("url", ""));
         String key = p.getString("key", "").trim();
         String model = p.getString("model", "").trim();
         if (url == null || key.isEmpty() || model.isEmpty()) return null;
-        return new ModelConfig(url, key, model, language, false);
+        return new ModelConfig(url, key, model, language, false, "");
     }
 
     /** Saves the key-mode fields and makes key mode the active one. */
@@ -68,6 +72,27 @@ final class ModelConfig {
     static void saveOauth(Context ctx, String helperUrl, String token, String model, String language) {
         prefs(ctx).edit().putString("mode", "oauth").putString("hurl", helperUrl.trim()).putString("htoken", token.trim())
                 .putString("hmodel", model.trim()).putString("language", language.trim()).apply();
+    }
+
+    /** Keeps a Cloudflare Access login, tied to the helper's host so it is never sent anywhere else. */
+    static void saveAccess(Context ctx, String helperUrl, String jwt) {
+        prefs(ctx).edit().putString("haccess", jwt).putString("haccesshost", hostOf(helperUrl)).apply();
+    }
+
+    /** The saved Access login if it belongs to this helper's host, else empty. */
+    static String accessFor(Context ctx, String helperUrl) {
+        SharedPreferences p = prefs(ctx);
+        String host = hostOf(helperUrl);
+        return !host.isEmpty() && host.equals(p.getString("haccesshost", "")) ? p.getString("haccess", "") : "";
+    }
+
+    static String hostOf(String url) {
+        try {
+            String h = new URI(url == null ? "" : url.trim()).getHost();
+            return h == null ? "" : h.toLowerCase(Locale.ROOT);
+        } catch (URISyntaxException e) {
+            return "";
+        }
     }
 
     static String defaultLanguage() {

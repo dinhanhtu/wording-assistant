@@ -7,7 +7,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-/** One blocking HTTP call with a single auth header. Run it off the main thread. */
+/** One blocking HTTP call with auth headers. Run it off the main thread. Redirects are not followed. */
 final class Http {
     final int status;
     final String body;
@@ -17,13 +17,14 @@ final class Http {
         this.body = body;
     }
 
-    /** {@code body} null makes it a plain GET; otherwise a JSON POST. */
-    static Http call(String url, String authName, String authValue, String body, int readTimeoutMs) throws IOException {
+    /** {@code headers} are name, value pairs. {@code body} null makes it a plain GET; otherwise a JSON POST. */
+    static Http call(String url, String[] headers, String body, int readTimeoutMs) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setConnectTimeout(10_000);
             c.setReadTimeout(readTimeoutMs);
-            c.setRequestProperty(authName, authValue);
+            c.setInstanceFollowRedirects(false); // an Access login page must not be mistaken for the answer
+            for (int i = 0; i + 1 < headers.length; i += 2) c.setRequestProperty(headers[i], headers[i + 1]);
             if (body != null) {
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);

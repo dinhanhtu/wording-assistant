@@ -9,12 +9,15 @@ import { McpPool } from './mcp-client.mjs';
 import { retrieveContext } from './context.mjs';
 import { handleComplete, handleGenerate } from './generate.mjs';
 import { proxyOAuth } from './oauth-proxy.mjs';
+import { accessVerifierFromEnv } from './access-jwt.mjs';
 
 const HOST = process.env.REPLY_HELPER_HOST || '127.0.0.1';
 const PORT = Number(process.env.REPLY_HELPER_PORT || 9322);
 const OAUTH_HELPER_URL = (process.env.REPLY_OAUTH_HELPER_URL || 'http://127.0.0.1:9321').replace(/\/+$/, '');
 const EXTRA_ORIGINS = (process.env.REPLY_HELPER_ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const TOKEN_FILE = process.env.REPLY_HELPER_TOKEN_FILE || path.join(os.homedir(), '.config', 'reply-assistant', 'token');
+// Optional: a Cloudflare Access login (REPLY_ACCESS_TEAM + REPLY_ACCESS_AUD) is accepted in place of the token.
+const verifyAccess = accessVerifierFromEnv();
 
 function loadToken() {
   if (process.env.REPLY_HELPER_TOKEN) return process.env.REPLY_HELPER_TOKEN.trim();
@@ -61,7 +64,7 @@ function readBody(req) {
   });
 }
 
-export function createReplyServer() {
+export function createReplyServer(verifyAccessJwt = verifyAccess) {
   const pool = new McpPool();
   const server = http.createServer(async (req, res) => {
     const origin = req.headers.origin || '';
@@ -84,7 +87,9 @@ export function createReplyServer() {
       return;
     }
     if (!trusted) {
-      if (!token || req.headers['x-reply-token'] !== token) {
+      const tokenOk = !!token && req.headers['x-reply-token'] === token;
+      const accessOk = !tokenOk && !!verifyAccessJwt && await verifyAccessJwt(req.headers['cf-access-jwt-assertion']);
+      if (!tokenOk && !accessOk) {
         res.writeHead(401, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Unauthorized: missing or invalid X-Reply-Token' }));
         return;

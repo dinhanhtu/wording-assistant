@@ -54,10 +54,13 @@ final class HelperApi {
 
     private final String base;
     private final String token;
+    private final String access;
 
-    HelperApi(String base, String token) {
+    /** {@code token} and {@code access} (a Cloudflare Access login) may each be empty, not both. */
+    HelperApi(String base, String token, String access) {
         this.base = base;
         this.token = token;
+        this.access = access;
     }
 
     List<Provider> providers() throws IOException {
@@ -128,14 +131,15 @@ final class HelperApi {
     }
 
     private String get(String path) throws IOException {
-        return checked(Http.call(base + path, "X-Reply-Token", token, null, TIMEOUT_MS));
+        return checked(Http.call(base + path, HelperAuth.headers(token, access), null, TIMEOUT_MS));
     }
 
     private String post(String path, String body) throws IOException {
-        return checked(Http.call(base + path, "X-Reply-Token", token, body, TIMEOUT_MS));
+        return checked(Http.call(base + path, HelperAuth.headers(token, access), body, TIMEOUT_MS));
     }
 
     private static String checked(Http r) throws IOException {
+        if (HelperAuth.loginRedirect(r.status)) throw new IOException(HelperAuth.LOGIN_NEEDED);
         if (r.status < 400) return r.body;
         String text = "";
         try {
@@ -143,6 +147,8 @@ final class HelperApi {
         } catch (JSONException ignored) {
             // not JSON: fall back to the status below
         }
+        // Access refuses a bad login with its own non-JSON page, so a bare 401/403 means the login is the problem
+        if (text.isEmpty() && (r.status == 401 || r.status == 403)) throw new IOException(HelperAuth.LOGIN_NEEDED);
         throw new IOException(text.isEmpty() ? "the helper answered " + r.status : text);
     }
 }
